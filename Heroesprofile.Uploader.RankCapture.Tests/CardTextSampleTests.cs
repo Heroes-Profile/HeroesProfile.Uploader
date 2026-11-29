@@ -49,6 +49,7 @@ public class CardTextSampleTests(ITestOutputHelper output)
     public async Task Reads_grandmaster_positions_the_first_frame_doesnt_show()
     {
         Samples.RequireSamples();
+        Samples.RequireTextReader();
         var folder = Samples.FindGame("7fbe4230");
         if (folder == null || !File.Exists(Path.Combine(folder, "frame-7-left.png"))) {
             Assert.Skip("Sample 7fbe4230 (2026-10-23) and its frames aren't here");
@@ -72,6 +73,7 @@ public class CardTextSampleTests(ITestOutputHelper output)
     public async Task Matches_cards_to_the_lobby_players()
     {
         Samples.RequireSamples();
+        Samples.RequireTextReader();
         var games = Samples.LoadLabels().Select(l => l.GameFolder).Distinct().ToList();
         int cards = 0, confident = 0, latinCards = 0, latinConfident = 0, reordered = 0, flipped = 0, matchedGames = 0, surelyMatched = 0;
         foreach (var game in games) {
@@ -130,6 +132,7 @@ public class CardTextSampleTests(ITestOutputHelper output)
     public async Task Gives_each_player_their_own_rank()
     {
         Samples.RequireSamples();
+        Samples.RequireTextReader();
         var folders = Samples.LoadLabels().Select(l => l.GameFolder).Distinct().ToList();
         foreach (var (sample, player, position) in KnownGrandmasters) {
             var game = folders.Single(f => Path.GetFileName(f).StartsWith(sample, StringComparison.Ordinal));
@@ -218,6 +221,7 @@ public class CardTextSampleTests(ITestOutputHelper output)
     public async Task Matches_the_replays_players_by_name_and_hero()
     {
         Samples.RequireSamples();
+        Samples.RequireTextReader();
         var replayFile = Path.Combine(Samples.Folder, "reference", "replays", "a1aab954.StormReplay");
         Assert.SkipUnless(File.Exists(replayFile), "No replay for sample a1aab954 here");
         var game = Samples.LoadLabels().First(l => l.SampleId.StartsWith("a1aab954", StringComparison.Ordinal)).GameFolder;
@@ -321,6 +325,7 @@ public class CardTextSampleTests(ITestOutputHelper output)
     public async Task Cards_read_in_the_match_wait_for_their_replay()
     {
         Samples.RequireSamples();
+        Samples.RequireTextReader();
         var replayFile = Path.Combine(Samples.Folder, "reference", "replays", "a1aab954.StormReplay");
         Assert.SkipUnless(File.Exists(replayFile), "No replay for sample a1aab954 here");
         var game = Samples.LoadLabels().First(l => l.SampleId.StartsWith("a1aab954", StringComparison.Ordinal)).GameFolder;

@@ -5,8 +5,11 @@
         SizeToContent="WidthAndHeight" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <!-- A plain message box, standing in for WPF's MessageBox.Show. -->
-  <StackPanel Margin="20" Spacing="16" MaxWidth="420">
-    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
-    <StackPanel x:Name="ButtonPanel" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" />
-  </StackPanel>
+  <!-- Drawn at the size of the window it opens over (see ShowAsync) -->
+  <LayoutTransformControl x:Name="Scaler">
+    <StackPanel Margin="20" Spacing="16" MaxWidth="420">
+      <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+      <StackPanel x:Name="ButtonPanel" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" />
+    </StackPanel>
+  </LayoutTransformControl>
 </Window>

@@ -82,8 +82,8 @@ namespace Heroesprofile.Uploader.Desktop
             set => _design = value == Theme2Design ? Theme2Design : Theme1Design;
         }
 
-        /// <summary>The scales the main window's title bar offers (1x, 1.5x, 2x).</summary>
-        public static readonly double[] UiScales = { 1, 1.5, 2 };
+        /// <summary>The scales the main window's title bar offers (0.5x, 0.75x, 1x, 1.5x, 2x).</summary>
+        public static readonly double[] UiScales = { 0.5, 0.75, 1, 1.5, 2 };
 
         private double _uiScale = 1;
 

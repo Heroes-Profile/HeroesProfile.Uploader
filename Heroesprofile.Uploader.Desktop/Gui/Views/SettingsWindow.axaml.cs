@@ -1,8 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
+using NLog;
+using System;
 using System.Linq;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
@@ -22,6 +25,48 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             // Tunnel, so the window sees Ctrl+Z before a focused text box takes it as Undo.
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
             Closing += OnClosing;
+        }
+
+        private static readonly Logger _log = LogManager.GetCurrentClassLogger();
+
+        // Room for this window's title bar and borders, which the content's size leaves out.
+        private const double FrameAllowanceHeight = 48;
+        private const double FrameAllowanceWidth = 16;
+
+        /// <summary>
+        /// Holds the window to <paramref name="owner"/>'s screen, less the taskbar, so the content scrolls
+        /// instead of running off the edge (issue #106: a TV at a high scale hid the rank reading options; the
+        /// 2x size can be wider than a small screen too). The limit goes on the scroll viewer rather than the
+        /// window: a window that sizes to its content grew past its own MaxHeight. Call before showing; the
+        /// window is then moved back onto the screen whenever it pokes out, as when the Size choice grows it.
+        /// </summary>
+        public void FitToScreenOf(Window owner)
+        {
+            var screen = owner.Screens.ScreenFromWindow(owner)
+                ?? owner.Screens.ScreenFromPoint(owner.Position)
+                ?? owner.Screens.Primary;
+            if (screen == null) {
+                _log.Warn("Settings: no screen found to fit the window to");
+                return;
+            }
+            var area = screen.WorkingArea;
+            Scroller.MaxHeight = Math.Max(200, area.Height / screen.Scaling - FrameAllowanceHeight);
+            Scroller.MaxWidth = Math.Max(300, area.Width / screen.Scaling - FrameAllowanceWidth);
+            _log.Debug($"Settings: screen {area} at {screen.Scaling}x, content held to {Scroller.MaxWidth}x{Scroller.MaxHeight}");
+
+            void KeepOnScreen()
+            {
+                var frame = FrameSize ?? new Size(Bounds.Width + FrameAllowanceWidth, Bounds.Height + FrameAllowanceHeight);
+                var size = PixelSize.FromSize(frame, screen.Scaling);
+                var position = new PixelPoint(
+                    Math.Max(area.X, Math.Min(Position.X, area.Right - size.Width)),
+                    Math.Max(area.Y, Math.Min(Position.Y, area.Bottom - size.Height)));
+                if (position != Position) {
+                    Position = position;
+                }
+            }
+            Opened += (_, __) => KeepOnScreen();
+            Resized += (_, __) => KeepOnScreen();
         }
 
         private void OnKeyDown(object sender, KeyEventArgs e)

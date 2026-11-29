@@ -56,7 +56,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         /// <summary>
         /// The main window's sizes - AppConfig.UiScales, the one list of them - and Theme 2's place for the title
-        /// bar's 1x/1.5x/2x buttons.
+        /// bar's 0.5x/0.75x/1x/1.5x/2x buttons.
         /// </summary>
         public SizeChoice[] Sizes { get; } = AppConfig.UiScales
             .Select(s => new SizeChoice(s.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x", s))
@@ -71,7 +71,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             replayPath = config.ReplayPath ?? "";
             selectedTheme = Array.Find(Themes, t => t.Value == config.Theme) ?? Themes[1];
             selectedDesign = Array.Find(Designs, d => d.Value == config.Design) ?? Designs[0];
-            selectedSize = Array.Find(Sizes, z => z.Scale == config.UiScale) ?? Sizes[0];
+            selectedSize = Array.Find(Sizes, z => z.Scale == config.UiScale) ?? Array.Find(Sizes, z => z.Scale == 1);
             allowPreReleases = config.AllowPreReleases;
             readRanks = RankReading.IsAvailable && config.ReadRanks;
             showCaptureOutline = config.ShowCaptureOutline;
@@ -145,7 +145,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool IsTheme2 => SelectedDesign?.Value == AppConfig.Theme2Design;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(UiScale))]
         private SizeChoice selectedSize;
+
+        /// <summary>This window is drawn at the main window's size too, and follows the Size choice as it's made.</summary>
+        public double UiScale => SelectedSize?.Scale ?? 1;
 
         partial void OnSelectedSizeChanged(SizeChoice value)
         {

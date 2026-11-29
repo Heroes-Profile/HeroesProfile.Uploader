@@ -54,22 +54,24 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// </summary>
         public double MinWindowWidth => Math.Max((IsTheme2 ? 360 : 480) * UiScale, OperatingSystem.IsWindows() ? 440 : 0);
 
-        /// <summary>The 1x/1.5x/2x size (see <see cref="AppConfig.UiScale"/>).</summary>
+        /// <summary>The 0.5x/0.75x/1x/1.5x/2x size (see <see cref="AppConfig.UiScale"/>).</summary>
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(MinWindowWidth), nameof(IsScale1), nameof(IsScale15), nameof(IsScale2))]
+        [NotifyPropertyChangedFor(nameof(MinWindowWidth), nameof(IsScale05), nameof(IsScale075), nameof(IsScale1), nameof(IsScale15), nameof(IsScale2))]
         private double uiScale;
 
         /// <summary>
-        /// The strip with the 1x/1.5x/2x buttons. On Windows they sit in the title bar, so they're always there;
+        /// The strip with the 0.5x/0.75x/1x/1.5x/2x buttons. On Windows they sit in the title bar, so they're always there;
         /// elsewhere they take a row of their own, so Theme 2 leaves them out (Settings has a Size choice too).
         /// </summary>
         public bool ShowTitleStrip => !IsTheme2 || OperatingSystem.IsWindows();
 
+        public bool IsScale05 => UiScale == 0.5;
+        public bool IsScale075 => UiScale == 0.75;
         public bool IsScale1 => UiScale == 1;
         public bool IsScale15 => UiScale == 1.5;
         public bool IsScale2 => UiScale == 2;
 
-        /// <summary>The title bar's 1x/1.5x/2x buttons.</summary>
+        /// <summary>The title bar's 0.5x/0.75x/1x/1.5x/2x buttons.</summary>
         [RelayCommand]
         private void SetUiScale(string value) => ApplyUiScale(double.Parse(value, System.Globalization.CultureInfo.InvariantCulture));
 

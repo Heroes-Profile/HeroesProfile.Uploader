@@ -94,7 +94,7 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <!-- The title bar's 1x/1.5x/2x size buttons (see Styles.axaml); the current one is highlighted -->
+  <!-- The title bar's 0.5x/0.75x/1x/1.5x/2x size buttons (see Styles.axaml); the current one is highlighted -->
   <Style Selector="Window.theme2 Button.scale-btn">
     <Setter Property="Padding" Value="6,2" />
     <Setter Property="FontSize" Value="11" />

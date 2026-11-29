@@ -16,7 +16,7 @@
   -->
   <DockPanel>
     <!--
-      The 1x/1.5x/2x size buttons, in the title bar. On Windows the window extends into the title bar
+      The 0.5x/0.75x/1x/1.5x/2x size buttons, in the title bar. On Windows the window extends into the title bar
       (see MainWindow.axaml.cs): Avalonia draws the title and minimize/maximize/close over this strip,
       and the buttons sit just left of them. Elsewhere it's a slim strip under the system's title bar.
     -->
@@ -24,6 +24,12 @@
           Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
       <StackPanel x:Name="ScaleButtons" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
                   VerticalAlignment="Center" ToolTip.Tip="Size of everything in this window">
+        <Button Classes="scale-btn" Classes.active="{Binding IsScale05}" Content="0.5x"
+                Command="{Binding SetUiScaleCommand}" CommandParameter="0.5"
+                chrome:WindowDecorationProperties.ElementRole="User" />
+        <Button Classes="scale-btn" Classes.active="{Binding IsScale075}" Content="0.75x"
+                Command="{Binding SetUiScaleCommand}" CommandParameter="0.75"
+                chrome:WindowDecorationProperties.ElementRole="User" />
         <Button Classes="scale-btn" Classes.active="{Binding IsScale1}" Content="1x"
                 Command="{Binding SetUiScaleCommand}" CommandParameter="1"
                 chrome:WindowDecorationProperties.ElementRole="User" />

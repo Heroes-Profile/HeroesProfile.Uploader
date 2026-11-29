@@ -38,7 +38,13 @@
     <Setter Property="TextDecorations" Value="Underline" />
   </Style>
 
-  <!-- The main window's title bar: its 1x/1.5x/2x size buttons, the current one highlighted -->
+  <!-- Tooltips, drop-downs and menus are drawn at the size of the control they open from, so they follow
+       the 0.5x-2x size with the rest of the window (Avalonia draws popups unscaled otherwise). -->
+  <Style Selector="Popup">
+    <Setter Property="InheritsTransform" Value="True" />
+  </Style>
+
+  <!-- The main window's title bar: its 0.5x/0.75x/1x/1.5x/2x size buttons, the current one highlighted -->
   <Style Selector="Button.scale-btn">
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />

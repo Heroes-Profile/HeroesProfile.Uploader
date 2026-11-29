@@ -157,12 +157,15 @@ public class MainWindowPresentationTests
     }
 
     [Theory]
+    [InlineData(0.5, 0.5)]
+    [InlineData(0.75, 0.75)]
     [InlineData(1.0, 1.0)]
     [InlineData(1.5, 1.5)]
     [InlineData(2.0, 2.0)]
     [InlineData(0.0, 1.0)]
     [InlineData(3.0, 1.0)]
     [InlineData(1.25, 1.0)]
+    [InlineData(0.25, 1.0)]
     public void Ui_scale_is_one_of_the_offered_sizes(double stored, double expected)
     {
         Assert.Equal(expected, new AppConfig { UiScale = stored }.UiScale);
@@ -223,10 +226,12 @@ public class MainWindowPresentationTests
     {
         var settings = new SettingsWindowViewModel(MainWindow(AppConfig.Theme2Design));
         Assert.Equal(AppConfig.UiScales, settings.Sizes.Select(s => s.Scale));
-        Assert.Equal(new[] { "1x", "1.5x", "2x" }, settings.Sizes.Select(s => s.Label));
+        Assert.Equal(new[] { "0.5x", "0.75x", "1x", "1.5x", "2x" }, settings.Sizes.Select(s => s.Label));
     }
 
     [Theory]
+    [InlineData(0.5)]
+    [InlineData(0.75)]
     [InlineData(1.0)]
     [InlineData(1.5)]
     [InlineData(2.0)]
@@ -234,6 +239,20 @@ public class MainWindowPresentationTests
     {
         var settings = new SettingsWindowViewModel(MainWindow(AppConfig.Theme2Design, scale));
         Assert.Equal(scale, settings.SelectedSize.Scale);
+    }
+
+    [Fact]
+    public void Settings_is_drawn_at_the_chosen_size()
+    {
+        var settings = new SettingsWindowViewModel(MainWindow(AppConfig.Theme2Design, 1.5));
+        Assert.Equal(1.5, settings.UiScale);
+
+        var changed = new List<string?>();
+        settings.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        settings.SelectedSize = settings.Sizes.Single(s => s.Label == "0.5x");
+
+        Assert.Equal(0.5, settings.UiScale);
+        Assert.Contains(nameof(SettingsWindowViewModel.UiScale), changed);
     }
 
     [Fact]

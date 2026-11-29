@@ -20,6 +20,14 @@
     </Style>
   </Window.Styles>
 
+  <!-- Scrolls once the window is held to the screen's size (see FitToScreenOf): on a big display at a high
+       scale, the rank reading options were cut off below the bottom edge with no way to reach them. -->
+  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
+  <!-- Drawn at the main window's 0.5x-2x size, like the main window: laid out at that size, so it stays sharp -->
+  <LayoutTransformControl>
+    <LayoutTransformControl.LayoutTransform>
+      <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}" />
+    </LayoutTransformControl.LayoutTransform>
   <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto">
 
     <StackPanel Grid.Column="0" Grid.Row="0" Margin="20,20,20,0" Spacing="8" Width="360">
@@ -95,4 +103,6 @@
       </StackPanel>
     </StackPanel>
   </Grid>
+  </LayoutTransformControl>
+  </ScrollViewer>
 </Window>

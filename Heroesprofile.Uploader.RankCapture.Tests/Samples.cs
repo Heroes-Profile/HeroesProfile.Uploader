@@ -29,6 +29,16 @@ internal static class Samples
         }
     }
 
+    /// <summary>
+    /// Skips the calling test when this machine has no text reader, so names and Grandmaster positions can't be
+    /// read: the cross-platform build run on Windows, or Linux without Tesseract. Such a test fails otherwise,
+    /// for want of the reader rather than a fault in the reading.
+    /// </summary>
+    public static void RequireTextReader()
+    {
+        Assert.SkipWhen(TextReaders.All.Count == 0, "No text reader on this machine (no Tesseract for this build)");
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

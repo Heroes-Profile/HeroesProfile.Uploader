@@ -166,7 +166,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             }
         }
 
-        /// <summary>The 1x/1.5x/2x changed: scale the window with its contents, so the layout keeps its proportions.</summary>
+        /// <summary>The 0.5x/0.75x/1x/1.5x/2x changed: scale the window with its contents, so the layout keeps its proportions.</summary>
         private void Rescale()
         {
             var ratio = ViewModel.UiScale / _shownScale;
@@ -279,6 +279,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         public async System.Threading.Tasks.Task OpenSettingsAsync()
         {
             var dialog = new SettingsWindow { DataContext = new SettingsWindowViewModel(ViewModel) };
+            dialog.FitToScreenOf(this);
             await dialog.ShowDialog(this);
         }
 

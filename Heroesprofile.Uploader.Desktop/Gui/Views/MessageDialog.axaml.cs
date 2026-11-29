@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Media;
+using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
 using System.Threading.Tasks;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
@@ -15,6 +17,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         public static async Task<string> ShowAsync(Window owner, string title, string message, params string[] buttons)
         {
             var dialog = new MessageDialog { Title = title };
+            var scale = UiScaleOf(owner);
+            dialog.Scaler.LayoutTransform = new ScaleTransform(scale, scale);
             dialog.MessageText.Text = message;
             string pressed = null;
             foreach (var label in buttons.Length > 0 ? buttons : new[] { "OK" }) {
@@ -28,5 +32,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             await dialog.ShowDialog(owner);
             return pressed;
         }
+
+        /// <summary>The 0.5x-2x size <paramref name="owner"/> is drawn at, so the message matches it.</summary>
+        private static double UiScaleOf(Window owner) => owner.DataContext switch {
+            MainWindowViewModel main => main.UiScale,
+            SettingsWindowViewModel settings => settings.UiScale,
+            _ => 1,
+        };
     }
 }

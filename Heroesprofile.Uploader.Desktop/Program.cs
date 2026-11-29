@@ -2,6 +2,7 @@ using Heroesprofile.Uploader.Desktop.Gui;
 using Heroesprofile.Uploader.Desktop.Platform;
 using NLog;
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -14,6 +15,26 @@ namespace Heroesprofile.Uploader.Desktop
         // No async Main: Avalonia's classic desktop lifetime is itself a blocking call, so the GUI
         // path and the CLI paths (which just block on .GetAwaiter().GetResult()) both fit a plain
         // synchronous entry point - and Avalonia wants to own the startup thread directly.
+        /// <summary>
+        /// Moves the app's working folder out of the install folder, where the updater starts it. Everything
+        /// the app starts inherits that folder, and a browser it starts to open a match page keeps it for as
+        /// long as the browser runs: on Windows that held the install's "current" folder open, so the updater
+        /// couldn't move it aside, and every update failed and reopened the old version until the browser was
+        /// closed. Only for the window: the command-line commands take paths relative to where they're run.
+        /// </summary>
+        private static void LeaveInstallFolder()
+        {
+            try {
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (Directory.Exists(home)) {
+                    Environment.CurrentDirectory = home;
+                }
+            }
+            catch (Exception) {
+                // Not worth stopping the app over: updates just stay at the mercy of what it starts.
+            }
+        }
+
         private static int Main(string[] args)
         {
             // The first non-flag argument is the subcommand; no args (or just "--minimized") means "launch the GUI".
@@ -65,6 +86,7 @@ namespace Heroesprofile.Uploader.Desktop
             try {
                 switch (command) {
                     case null: {
+                        LeaveInstallFolder();
                         ConfigureLoggingForCommand("gui");
                         // Just restarted by an update: the old instance may still be on its way out, so
                         // wait for it rather than handing over to it.

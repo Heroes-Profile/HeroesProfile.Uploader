@@ -14,7 +14,8 @@ namespace Heroesprofile.Uploader.RankCapture
     /// <item>Otherwise the league is the frame's colour, and the division the badge's digit.</item>
     /// </list>
     /// Everything is measured in card units: 1 unit = window height / 1440 pixels, since the cards scale with
-    /// the window's height and sit against its left and right edges whatever its width.
+    /// the window's height and sit against its left and right edges whatever its width - down to 4:3, below which
+    /// they scale with its width instead (<see cref="Unit"/>).
     /// </summary>
     internal static class LoadingScreenReader
     {
@@ -167,7 +168,13 @@ namespace Heroesprofile.Uploader.RankCapture
 
         // --- Where things are ---
 
-        private static double Unit(Pixels strip) => strip.Height / 1440.0;
+        /// <summary>
+        /// Pixels per card unit. The game lays its interface out for a screen at least 4:3 wide: up to that the
+        /// cards scale with the window's height (1440 units), narrower than that with its width (1920 units). A
+        /// window on a 5:4 screen (1278 x 1000) has cards 4% smaller than its height says, enough that every card
+        /// read Unranked (117 games, 2026-11-02 to 12-02). A strip is a quarter of the window's width.
+        /// </summary>
+        private static double Unit(Pixels strip) => Math.Min(strip.Height / 1440.0, strip.Width * 4 / 1920.0);
 
         /// <summary>The card's top-left corner in the strip, in pixels.</summary>
         private static (double X, double Y) CardOrigin(Pixels strip, Side side, int slot)

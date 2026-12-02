@@ -56,6 +56,46 @@ public class WindowedCaptureTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Windows narrower than 4:3 (a windowed game on a 5:4 screen: 1278 x 1000, 1244 x 1000 ...), whose cards
+    /// scale with the window's width, not its height: every card of these 117 games read Unranked before
+    /// (2026-11-02 to 12-02, their copies in golden/games). Now no game may read most of its cards without a
+    /// rank. Some cards really show none - a whole side of one game kept its Basic Borders - and the exact reads
+    /// are checked against hand-checked labels in the golden set.
+    /// </summary>
+    [Fact]
+    public async Task Windows_narrower_than_4_3_read_their_ranks()
+    {
+        Samples.RequireGolden();
+        var templates = RankTemplates.Shipped!;
+        var games = Directory.GetDirectories(Path.Combine(Samples.GoldenFolder, "games"))
+            .Where(g => {
+                using var meta = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(g, "meta.json")));
+                var frame = meta.RootElement.GetProperty("meta").GetProperty("frames")[0];
+                return frame.GetProperty("width").GetInt32() * 3 < frame.GetProperty("height").GetInt32() * 4 && frame.GetProperty("height").GetInt32() >= 480;
+            }).ToList();
+        Assert.SkipWhen(games.Count == 0, "No narrow-window games in the golden set");
+
+        var bad = new List<string>();
+        foreach (var game in games) {
+            var loading = new List<(Pixels, Pixels)>();
+            foreach (var files in Samples.FrameFiles(game)) {
+                var frame = await Samples.DecodeAsync(files);
+                if (LoadingScreenReader.IsLoadingScreen(frame.Left, frame.Right)) {
+                    loading.Add(frame);
+                }
+            }
+            var ranks = LoadingScreenReader.ReadGame(loading, templates);
+            var line = $"{Path.GetFileName(game)[..8]}: {(ranks == null ? "not the loading screen" : string.Join(", ", ranks.Select(r => r.Rank)))}";
+            output.WriteLine(line);
+            if (ranks == null || ranks.Count(r => r.League is League.Unranked or League.Unknown) > 5) {
+                bad.Add(line);
+            }
+        }
+        output.WriteLine($"{games.Count} narrow-window games, {bad.Count} with most of their cards unread");
+        Assert.Empty(bad);
+    }
+
     private static Pixels Crop(Pixels strip, int left, int top, int right, int bottom) =>
         strip.Sample(left, top, 1, strip.Width - left - right, strip.Height - top - bottom);
 

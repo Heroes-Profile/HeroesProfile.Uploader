@@ -8,7 +8,9 @@ namespace Heroesprofile.Uploader.RankCapture.Tests;
 /// Builds the golden set (<see cref="Samples.GoldenFolder"/>) from rank-samples/reference/golden-labels.csv
 /// (sample folder under rank-samples, card, rank, source): each listed game's first three loading-screen frames
 /// and its meta.json, copied into golden/games/, and the labels into golden/labels.csv. The games in
-/// reference/golden-fixtures.txt - ones other tests use - are copied whole. Rebuilds from scratch.
+/// reference/golden-fixtures.txt - ones other tests use - are copied whole. It only adds and refreshes: a game
+/// whose images are no longer in its date folder (the bucket's date folders keep only meta.json since
+/// 2026-12-02) keeps the copy golden/ already has.
 /// Explicit, and then sync it up so other machines get it:
 /// <c>Heroesprofile.Uploader.RankCapture.Tests.exe -method "*Build_the_golden_set" -explicit only -showliveoutput</c>
 /// <c>gcloud storage rsync -r --delete-unmatched-destination-objects rank-samples/golden gs://sl-rank-samples/golden</c>
@@ -25,9 +27,6 @@ public class GoldenSetBuilder(ITestOutputHelper output)
         var rows = File.ReadLines(source).Skip(1).Select(l => l.Split(',', 4)).Where(p => p.Length == 4).ToList();
 
         var games = Path.Combine(Samples.GoldenFolder, "games");
-        if (Directory.Exists(games)) {
-            Directory.Delete(games, recursive: true);
-        }
         Directory.CreateDirectory(games);
 
         var labels = new StringBuilder("sample,card,rank,source\n");
@@ -46,20 +45,22 @@ public class GoldenSetBuilder(ITestOutputHelper output)
                     }
                 }
             }
-            if (frames.Count == 0) {
-                leftOut++;
-                output.WriteLine($"{game.Key}: no loading-screen frame here, left out");
-                continue;
-            }
-
             var name = Path.GetFileName(game.Key);
             var to = Path.Combine(games, name);
-            Directory.CreateDirectory(to);
-            foreach (var (left, right) in frames) {
-                File.Copy(left, Path.Combine(to, Path.GetFileName(left)));
-                File.Copy(right, Path.Combine(to, Path.GetFileName(right)));
+            if (frames.Count == 0) {
+                if (!Directory.Exists(to)) {
+                    leftOut++;
+                    output.WriteLine($"{game.Key}: no loading-screen frame here or in golden, left out");
+                    continue;
+                }
+            } else {
+                Directory.CreateDirectory(to);
+                foreach (var (left, right) in frames) {
+                    File.Copy(left, Path.Combine(to, Path.GetFileName(left)), overwrite: true);
+                    File.Copy(right, Path.Combine(to, Path.GetFileName(right)), overwrite: true);
+                }
+                File.Copy(Path.Combine(from, "meta.json"), Path.Combine(to, "meta.json"), overwrite: true);
             }
-            File.Copy(Path.Combine(from, "meta.json"), Path.Combine(to, "meta.json"));
             foreach (var r in game) {
                 labels.Append(name).Append(',').Append(r[1]).Append(',').Append(r[2]).Append(',').Append(r[3]).Append('\n');
             }
@@ -70,9 +71,13 @@ public class GoldenSetBuilder(ITestOutputHelper output)
         var fixtures = File.ReadLines(Path.Combine(Samples.Folder, "reference", "golden-fixtures.txt"))
             .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
         foreach (var fixture in fixtures) {
+            var from = Path.Combine(Samples.Folder, fixture);
+            if (!Directory.Exists(from) || Directory.GetFiles(from, "*.png").Length == 0) {
+                continue;   // its images are only in golden now
+            }
             var to = Path.Combine(games, Path.GetFileName(fixture));
             Directory.CreateDirectory(to);
-            foreach (var file in Directory.GetFiles(Path.Combine(Samples.Folder, fixture))) {
+            foreach (var file in Directory.GetFiles(from)) {
                 File.Copy(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true);
             }
         }

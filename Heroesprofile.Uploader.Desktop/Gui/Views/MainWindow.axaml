@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gui="clr-namespace:Heroesprofile.Uploader.Desktop.Gui"
         xmlns:vm="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.ViewModels"
         xmlns:views="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.Views"
         xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
@@ -23,7 +24,7 @@
     <Grid x:Name="TitleBar" DockPanel.Dock="Top" MinHeight="26" IsVisible="{Binding ShowTitleStrip}"
           Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
       <StackPanel x:Name="ScaleButtons" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
-                  VerticalAlignment="Center" ToolTip.Tip="Size of everything in this window">
+                  VerticalAlignment="Center" ToolTip.Tip="{gui:T 'Size of everything in this window'}">
         <Button Classes="scale-btn" Classes.active="{Binding IsScale05}" Content="0.5x"
                 Command="{Binding SetUiScaleCommand}" CommandParameter="0.5"
                 chrome:WindowDecorationProperties.ElementRole="User" />

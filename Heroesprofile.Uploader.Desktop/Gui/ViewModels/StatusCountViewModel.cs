@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Heroesprofile.Uploader.Common;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 {
@@ -8,16 +9,16 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
     {
         /// <summary>The side panel's lines, in the WPF app's order and wording.</summary>
         public static readonly (UploadStatus Status, string Label)[] Lines = {
-            (UploadStatus.None, "Not processed"),
-            (UploadStatus.Success, "Success"),
-            (UploadStatus.UploadError, "Upload error"),
-            (UploadStatus.Duplicate, "Duplicate"),
-            (UploadStatus.AiDetected, "Ai detected"),
-            (UploadStatus.CustomGame, "Custom game"),
-            (UploadStatus.PtrRegion, "Ptr region"),
-            (UploadStatus.TooOld, "Too old"),
-            (UploadStatus.Incomplete, "Incomplete"),
-            (UploadStatus.Brawl, "Brawl"),
+            (UploadStatus.None, N("Not processed")),
+            (UploadStatus.Success, N("Success")),
+            (UploadStatus.UploadError, N("Upload error")),
+            (UploadStatus.Duplicate, N("Duplicate")),
+            (UploadStatus.AiDetected, N("Ai detected")),
+            (UploadStatus.CustomGame, N("Custom game")),
+            (UploadStatus.PtrRegion, N("Ptr region")),
+            (UploadStatus.TooOld, N("Too old")),
+            (UploadStatus.Incomplete, N("Incomplete")),
+            (UploadStatus.Brawl, N("Brawl")),
         };
 
         /// <summary>
@@ -37,13 +38,16 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         }
 
         public UploadStatus Status { get; }
+        /// <summary>The English label (the WPF wording); <see cref="DisplayLabel"/> is what's shown.</summary>
         public string Label { get; }
+
+        public string DisplayLabel => T(Label);
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(Text), nameof(IsVisible))]
         private int count;
 
-        public string Text => $"{Label}: {Count}";
+        public string Text => $"{DisplayLabel}: {Count}";
         public bool IsVisible => Count > 0;
     }
 }

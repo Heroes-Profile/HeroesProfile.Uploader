@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gui="clr-namespace:Heroesprofile.Uploader.Desktop.Gui"
              x:Class="Heroesprofile.Uploader.Desktop.Gui.App"
              RequestedThemeVariant="Dark">
 
@@ -27,13 +28,13 @@
       <TrayIcon ToolTipText="Heroesprofile.com Uploader" IsVisible="False" Icon="/Gui/Assets/icons/tray.png" Clicked="TrayIcon_Clicked">
         <TrayIcon.Menu>
           <NativeMenu>
-            <NativeMenuItem Header="Open" Click="TrayOpen_Click" />
+            <NativeMenuItem Header="{gui:T 'Open'}" Click="TrayOpen_Click" />
             <!-- Removed: Pausing replay uploads makes it easier for upload abusers to pause between games to remove losses from upload queue.
-            <NativeMenuItem Header="Pause uploading" Click="TrayPause_Click" />
+            <NativeMenuItem Header="{gui:T 'Pause uploading'}" Click="TrayPause_Click" />
             -->
-            <NativeMenuItem Header="Show log" Click="TrayOpenLog_Click" />
+            <NativeMenuItem Header="{gui:T 'Show log'}" Click="TrayOpenLog_Click" />
             <NativeMenuItemSeparator />
-            <NativeMenuItem Header="Quit" Click="TrayQuit_Click" />
+            <NativeMenuItem Header="{gui:T 'Quit'}" Click="TrayQuit_Click" />
           </NativeMenu>
         </TrayIcon.Menu>
       </TrayIcon>

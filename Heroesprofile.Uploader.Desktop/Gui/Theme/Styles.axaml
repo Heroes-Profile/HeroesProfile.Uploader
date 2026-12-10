@@ -17,6 +17,10 @@
     <Setter Property="MinHeight" Value="23" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <!-- A label longer than its column (as some translations are) wraps instead of running off the edge -->
+  <Style Selector="CheckBox /template/ ContentPresenter">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
 
   <Style Selector="Button">
     <Setter Property="Padding" Value="10,2" />
@@ -36,6 +40,22 @@
   </Style>
   <Style Selector="Button.link TextBlock">
     <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
+
+  <!-- The (i) next to an option that opens its FAQ answer (Gui/FaqInfoButton). Theme 2's look is in Theme2.axaml. -->
+  <Style Selector="Window Button.faq-info">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource DimmedTextBrush}" />
+  </Style>
+  <Style Selector="Window Button.faq-info /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Window Button.faq-info:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
   </Style>
 
   <!-- Tooltips, drop-downs and menus are drawn at the size of the control they open from, so they follow

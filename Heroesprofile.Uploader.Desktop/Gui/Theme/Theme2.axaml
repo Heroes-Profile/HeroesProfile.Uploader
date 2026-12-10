@@ -108,6 +108,17 @@
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
 
+  <!-- The (i) next to an option that opens its FAQ answer (Gui/FaqInfoButton; see Styles.axaml) -->
+  <Style Selector="Window.theme2 Button.faq-info">
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextTertiaryBrush}" />
+  </Style>
+  <Style Selector="Window.theme2 Button.faq-info:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}" />
+  </Style>
+
   <!-- Inline text links (update notice, "Restart now.", "Retry") -->
   <Style Selector="Button.link-btn">
     <Setter Property="Background" Value="Transparent" />

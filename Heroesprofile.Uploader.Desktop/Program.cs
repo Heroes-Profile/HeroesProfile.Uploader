@@ -88,9 +88,10 @@ namespace Heroesprofile.Uploader.Desktop
                     case null: {
                         LeaveInstallFolder();
                         ConfigureLoggingForCommand("gui");
-                        // Just restarted by an update: the old instance may still be on its way out, so
-                        // wait for it rather than handing over to it.
-                        using var instance = SingleInstance.TryAcquire(waitForPrevious: restartedAfterUpdate);
+                        // Just restarted by an update or by the old copy itself (AppRestart, after a language
+                        // change): the old instance may still be on its way out, so wait for it rather than
+                        // handing over to it.
+                        using var instance = SingleInstance.TryAcquire(waitForPrevious: restartedAfterUpdate || args.Contains(AppRestart.Flag));
                         if (instance == null) {
                             Console.WriteLine("Heroes Profile Uploader is already running - showing its window.");
                             return 0;

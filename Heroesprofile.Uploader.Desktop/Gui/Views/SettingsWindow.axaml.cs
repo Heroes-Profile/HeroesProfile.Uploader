@@ -7,6 +7,7 @@ using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
 using NLog;
 using System;
 using System.Linq;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
 {
@@ -101,15 +102,37 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
                 ViewModel.ReadRanks = false;
                 return;
             }
-            var answer = await MessageDialog.ShowAsync(this, "Read ranks from the loading screen",
-                SettingsWindowViewModel.RankReadingConsent, "Turn on", "Cancel");
-            if (answer == "Turn on") {
+            var turnOn = T("Turn on");
+            var answer = await MessageDialog.ShowAsync(this, T("Read ranks from the loading screen"),
+                SettingsWindowViewModel.RankReadingConsent, turnOn, T("Cancel"));
+            if (answer == turnOn) {
                 ViewModel.ReadRanks = true;
             } else {
                 // The setting never changed, so the binding has nothing to push: untick the box the way the
                 // tick was made (ToggleButton.Toggle uses SetCurrentValue too).
                 box.SetCurrentValue(CheckBox.IsCheckedProperty, false);
             }
+        }
+
+        /// <summary>
+        /// A new language shows from the next start, so picking one offers to restart now. "Later" leaves it picked,
+        /// with the hint under the box saying when it shows.
+        /// </summary>
+        private async void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Not for the choice filled in as the window opens, nor a pick of the language already showing
+            if (!IsLoaded || ViewModel?.LanguageNeedsRestart != true || Owner is not MainWindow main) {
+                return;
+            }
+            var restart = T("Restart now");
+            var answer = await MessageDialog.ShowAsync(this, T("Language"),
+                T("The new language shows once the uploader restarts. Restart it now?"), restart, T("Later"));
+            if (answer != restart) {
+                return;
+            }
+            // Save everything first; the main window closing takes this one with it
+            ViewModel.TryClose(canStayOpen: false);
+            main.RestartApp();
         }
 
         private async void BrowseReplayPath_Click(object sender, RoutedEventArgs e)

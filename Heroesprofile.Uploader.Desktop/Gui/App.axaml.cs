@@ -9,6 +9,8 @@ using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
 using Heroesprofile.Uploader.Desktop.Gui.Views;
 using NLog;
 using System;
+using System.Linq;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui
 {
@@ -59,6 +61,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 // for a Window's children, so the tray icon is fetched via the attached-property
                 // getter instead.
                 _trayIcon = TrayIcon.GetIcons(this)[0];
+
+                // App.axaml was loaded before the view model picked the language: its menu is still in English.
+                foreach (var item in _trayIcon.Menu.Items.OfType<NativeMenuItem>()) {
+                    item.Header = T(item.Header);
+                }
 
                 // App.axaml's tray.png is the simplified logo (Linux panels scale it down). Windows picks
                 // the exact 16/20/24 px size for its DPI from the .ico, so it stays sharp; the macOS menu

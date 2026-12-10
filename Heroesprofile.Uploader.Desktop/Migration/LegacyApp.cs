@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
 using System.Text;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Migration
 {
@@ -37,16 +38,12 @@ namespace Heroesprofile.Uploader.Desktop.Migration
         private const string ShortcutName = "Heroesprofile Uploader.lnk";
         private const string StartMenuFolderName = "Heroes Profile";
 
-        public const string RunningWarning =
-            "The old Heroes Profile uploader is still running. Running both at once uploads every game twice " +
-            "and opens every match page twice, so close the old one first (right-click its tray icon, or quit " +
-            "it from the Task Manager).";
+        public static string RunningWarning =>
+            T("The old Heroes Profile uploader is still running. Running both at once uploads every game twice and opens every match page twice, so close the old one first (right-click its tray icon, or quit it from the Task Manager).");
 
-        public const string RemovePrompt =
-            "The old Heroes Profile uploader is still installed. This app replaces it, and has already " +
-            "copied over your settings and upload history.\n\n" +
-            "Uninstall the old uploader now? If it starts with Windows, this app will instead. Your settings " +
-            "and upload history in this app are kept.";
+        public static string RemovePrompt =>
+            T("The old Heroes Profile uploader is still installed. This app replaces it, and has already copied over your settings and upload history.") + "\n\n" +
+            T("Uninstall the old uploader now? If it starts with Windows, this app will instead. Your settings and upload history in this app are kept.");
 
         /// <summary>True when the WPF app is running for any user on this machine. Always false off Windows.</summary>
         public static bool IsRunning()

@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.ViewModels"
+        xmlns:gui="clr-namespace:Heroesprofile.Uploader.Desktop.Gui"
         x:Class="Heroesprofile.Uploader.Desktop.Gui.Views.SettingsWindow"
         x:DataType="vm:SettingsWindowViewModel"
-        Title="Settings"
+        Title="{gui:T 'Settings'}"
         Icon="/Gui/Assets/app-icon.ico"
         SizeToContent="WidthAndHeight" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
@@ -31,56 +32,74 @@
   <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto">
 
     <StackPanel Grid.Column="0" Grid.Row="0" Margin="20,20,20,0" Spacing="8" Width="360">
-      <TextBlock Classes="heading" Text="Replay folder" />
+      <TextBlock Classes="heading" Text="{gui:T 'Replay folder'}" />
       <TextBlock Classes="hint" Text="{Binding ReplayPathHelp}" />
       <TextBox Text="{Binding ReplayPath}" TextWrapping="Wrap" />
       <TextBlock Classes="folderStatus" Classes.missing="{Binding !ReplayPathFound}" Text="{Binding ReplayPathStatus}" />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Browse..." Click="BrowseReplayPath_Click" />
-        <Button Content="Use default" Command="{Binding UseDefaultReplayPathCommand}" />
+        <Button Content="{gui:T 'Browse...'}" Click="BrowseReplayPath_Click" />
+        <Button Content="{gui:T 'Use default'}" Command="{Binding UseDefaultReplayPathCommand}" />
       </StackPanel>
     </StackPanel>
 
     <StackPanel Grid.Column="1" Grid.Row="0" Margin="20,20,20,0" Spacing="8" MinWidth="150">
-      <TextBlock Classes="heading" Text="Theme" />
+      <TextBlock Classes="heading" Text="{gui:T 'Theme'}" />
       <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" HorizontalAlignment="Stretch" />
 
-      <TextBlock Classes="heading" Text="Design" Margin="0,8,0,0" />
+      <TextBlock Classes="heading" Text="{gui:T 'Design'}" Margin="0,8,0,0" />
       <ComboBox ItemsSource="{Binding Designs}" SelectedItem="{Binding SelectedDesign}" HorizontalAlignment="Stretch" />
       <!-- Credit for Theme 2 (PR #53), shown while it's picked -->
       <TextBlock Classes="hint" HorizontalAlignment="Left" MaxWidth="150" IsVisible="{Binding IsTheme2}"
-                 Text="Lite was designed by Azax for the Linux uploader." />
+                 Text="{gui:T 'Lite was designed by Azax for the Linux uploader.'}" />
 
-      <TextBlock Classes="heading" Text="Size" Margin="0,8,0,0" />
+      <TextBlock Classes="heading" Text="{gui:T 'Size'}" Margin="0,8,0,0" />
       <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding SelectedSize}" HorizontalAlignment="Stretch"
-                ToolTip.Tip="Size of everything in the main window" />
+                ToolTip.Tip="{gui:T 'Size of everything in the main window'}" />
+
+      <!-- The site's languages; read at startup, so picking another offers to restart (SettingsWindow.axaml.cs) -->
+      <TextBlock Classes="heading" Text="{gui:T 'Language'}" Margin="0,8,0,0" />
+      <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Stretch"
+                SelectionChanged="Language_SelectionChanged" />
+      <TextBlock Classes="hint" HorizontalAlignment="Left" MaxWidth="150" IsVisible="{Binding LanguageNeedsRestart}"
+                 Text="{gui:T 'Shows from the next time the uploader starts.'}" />
+      <!-- As the site's footer says of its own translations -->
+      <StackPanel IsVisible="{Binding IsTranslated}" MaxWidth="150" HorizontalAlignment="Left">
+        <TextBlock Classes="hint" Text="{gui:T 'Translated by machine, so some of it may be off.'}" />
+        <Button Classes="link link-btn" HorizontalAlignment="Left" Command="{Binding OpenTranslationsCommand}">
+          <TextBlock Classes="hint" TextWrapping="Wrap" Text="{gui:T 'Suggest a better translation'}" />
+        </Button>
+      </StackPanel>
 
       <StackPanel Margin="0,40,0,0" IsVisible="{Binding ShowPreReleases}">
-        <CheckBox Content="Allow beta updates" FontWeight="SemiBold" IsChecked="{Binding AllowPreReleases}" />
+        <CheckBox Content="{gui:T 'Allow beta updates'}" FontWeight="SemiBold" IsChecked="{Binding AllowPreReleases}" />
         <TextBlock Classes="hint" HorizontalAlignment="Left" MaxWidth="150"
-                   Text="Intended for developers. Allows automatic updates to untested pre-release versions. Needs a restart to take effect." />
+                   Text="{gui:T 'Intended for developers. Allows automatic updates to untested pre-release versions. Needs a restart to take effect.'}" />
       </StackPanel>
     </StackPanel>
 
     <StackPanel Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Margin="20" Spacing="8" Width="520">
-      <TextBlock Classes="heading" Text="Twitch Extension (Beta)" Margin="0,16,0,0" />
+      <!-- The (i) opens the Twitch answer in the Heroes Profile FAQ -->
+      <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+        <TextBlock Classes="heading" Text="{gui:T 'Twitch Extension (Beta)'}" VerticalAlignment="Center" />
+        <gui:FaqInfoButton Topic="uploader-twitch" />
+      </StackPanel>
       <TextBlock Classes="hint"
-                 Text="Shows your viewers your lobby, heroes and talents as they are picked. Connect your channel and create an uploader key at the Twitch Extension section of heroesprofile.com/Api/Account, paste it here, then tick Twitch Extension on the main window.&#x0a;&#x0a;Beta: this tool is still in testing and you may encounter issues. Report problems at heroesprofile.com/Contact or zemill@heroesprofile.com." />
+                 Text="{gui:T 'Shows your viewers your lobby, heroes and talents as they are picked. Connect your channel and create an uploader key at the Twitch Extension section of heroesprofile.com/Api/Account, paste it here, then tick Twitch Extension on the main window.&#x0a;&#x0a;Beta: this tool is still in testing and you may encounter issues. Report problems at heroesprofile.com/Contact or zemill@heroesprofile.com.'}" />
       <TextBox Text="{Binding TwitchUploaderKey}" PasswordChar="●" />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Check key" Command="{Binding CheckTwitchKeyCommand}" IsEnabled="{Binding !IsCheckingTwitchKey}" />
-        <Button Content="Open Twitch settings" Command="{Binding OpenTwitchSettingsCommand}" />
+        <Button Content="{gui:T 'Check key'}" Command="{Binding CheckTwitchKeyCommand}" IsEnabled="{Binding !IsCheckingTwitchKey}" />
+        <Button Content="{gui:T 'Open Twitch settings'}" Command="{Binding OpenTwitchSettingsCommand}" />
       </StackPanel>
       <TextBlock FontSize="10" TextWrapping="Wrap" Text="{Binding TwitchKeyStatus}" />
 
-      <TextBlock Classes="heading" Text="Webhook" Margin="0,16,0,0" />
+      <TextBlock Classes="heading" Text="{gui:T 'Webhook'}" Margin="0,16,0,0" />
       <TextBlock Classes="hint"
-                 Text="A webhook lets another program react to your matches automatically. Enter a url and this app will send it an HTTP POST whenever your prematch or postmatch page opens, with a small json payload identifying the event and linking to the match page:" />
+                 Text="{gui:T 'A webhook lets another program react to your matches automatically. Enter a url and this app will send it an HTTP POST whenever your prematch or postmatch page opens, with a small json payload identifying the event and linking to the match page:'}" />
       <TextBlock FontFamily="Consolas, Menlo, monospace" FontSize="11" TextWrapping="Wrap"
                  Foreground="{DynamicResource DimmedTextBrush}"
                  Text="{x:Static vm:SettingsWindowViewModel.WebhookExample}" />
       <TextBlock Classes="hint"
-                 Text="The payload works out of the box with Discord and Slack webhook urls ('content' and 'text' carry a ready-to-post message), so your matches can be announced in a channel with no bot required. Custom receivers can use the 'event' and 'url' fields instead. Requires the Prematch/Postmatch Page options to be enabled. Leave empty to disable." />
+                 Text="{gui:T 'The payload works out of the box with Discord and Slack webhook urls (\'content\' and \'text\' carry a ready-to-post message), so your matches can be announced in a channel with no bot required. Custom receivers can use the \'event\' and \'url\' fields instead. Requires the Prematch/Postmatch Page options to be enabled. Leave empty to disable.'}" />
       <TextBox Text="{Binding WebhookUrl}" />
       <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource StatusUploadFailedBrush}"
                  Text="{Binding WebhookError}"
@@ -88,18 +107,18 @@
 
       <!-- Only in the Ranks build -->
       <StackPanel Spacing="8" IsVisible="{Binding SupportsRankReading}">
-        <TextBlock Classes="heading" Text="Rank reading (Beta)" Margin="0,16,0,0" />
+        <TextBlock Classes="heading" Text="{gui:T 'Rank reading (Beta)'}" Margin="0,16,0,0" />
         <TextBlock Classes="hint"
-                   Text="Reads each player's Storm League rank from the game's loading screen and sends it to Heroes Profile with the game's replay, so matches show real ranks. Only the game window is captured, only during the loading screen." />
-        <CheckBox Content="Read ranks from the loading screen" IsChecked="{Binding ReadRanks, Mode=OneWay}" Click="ReadRanks_Click" />
-        <CheckBox Content="Show Windows' outline around the game while it's captured" IsChecked="{Binding ShowCaptureOutline}"
+                   Text="{gui:T 'Reads each player\'s Storm League rank from the game\'s loading screen and sends it to Heroes Profile with the game\'s replay, so matches show real ranks. Only the game window is captured, only during the loading screen.'}" />
+        <CheckBox Content="{gui:T 'Read ranks from the loading screen'}" IsChecked="{Binding ReadRanks, Mode=OneWay}" Click="ReadRanks_Click" />
+        <CheckBox Content="{gui:T 'Show Windows\' outline around the game while it\'s captured'}" IsChecked="{Binding ShowCaptureOutline}"
                   IsEnabled="{Binding ReadRanks}" IsVisible="{Binding IsWindows}" />
         <TextBlock Classes="hint" IsVisible="{Binding IsWindows}"
-                   Text="Windows 11 captures without its yellow outline unless this is ticked. Windows 10 always shows it. Takes effect from the next game." />
+                   Text="{gui:T 'Windows 11 captures without its yellow outline unless this is ticked. Windows 10 always shows it. Takes effect from the next game.'}" />
         <TextBlock Classes="hint" IsVisible="{Binding IsMacOS}"
-                   Text="Needs macOS 14 or later. macOS asks to let the uploader record the screen the first time; allow it in System Settings, Privacy &amp; Security, Screen Recording, then restart the uploader." />
+                   Text="{gui:T 'Needs macOS 14 or later. macOS asks to let the uploader record the screen the first time; allow it in System Settings, Privacy &amp; Security, Screen Recording, then restart the uploader.'}" />
         <TextBlock Classes="hint" IsVisible="{Binding IsLinux}"
-                   Text="Reads the game's window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages." />
+                   Text="{gui:T 'Reads the game\'s window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages.'}" />
       </StackPanel>
     </StackPanel>
   </Grid>

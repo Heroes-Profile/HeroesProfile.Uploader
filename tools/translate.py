@@ -10,7 +10,7 @@ changed (so hand corrections stay), and text no longer in the code is dropped fr
     python tools/translate.py                 # every language
     python tools/translate.py de fr           # just these
     python tools/translate.py --dry-run       # list what's missing, send nothing
-    python tools/translate.py --check         # list what's missing and fail if anything is (CI)
+    python tools/translate.py --check         # fail on missing, stale or broken translations (CI)
     python tools/translate.py --site ../heroesprofile   # also hand Claude the site's own wording of the same text
 
 Needs an API key in ANTHROPIC_API_KEY (or HEROESPROFILE_TRANSLATIONS_ANTHROPIC_API_KEY, the site's name for it).
@@ -64,26 +64,76 @@ def unescape_axaml(text):
 
 
 def find_strings():
-    """Every text the uploader shows, in English, in the order first found."""
+    """Every text the uploader shows, in English, in the order first found, with where: (file, line)."""
     found = {}
     for source_dir in SOURCE_DIRS:
         for path in sorted(source_dir.rglob("*")):
-            if any(part in ("bin", "obj") for part in path.relative_to(source_dir).parts):
+            if path.suffix not in (".cs", ".axaml") or any(part in ("bin", "obj") for part in path.relative_to(source_dir).parts):
                 continue
+            source = path.read_text(encoding="utf-8-sig")
             if path.suffix == ".cs":
-                # Comment lines left out, so an example in a doc comment isn't taken for text to show
-                text = "\n".join(line for line in path.read_text(encoding="utf-8-sig").splitlines()
-                                 if not line.lstrip().startswith("//"))
-                matches = [unescape_cs(m) for m in CS_CALL.findall(text)]
+                # Comment lines blanked, so an example in a doc comment isn't taken for text to show (and the
+                # line numbers stay right)
+                text = "\n".join("" if line.lstrip().startswith("//") else line for line in source.splitlines())
+                pattern, unescape = CS_CALL, unescape_cs
             elif path.suffix == ".axaml":
-                text = XML_COMMENT.sub("", path.read_text(encoding="utf-8-sig"))
-                matches = [unescape_axaml(m) for m in AXAML_CALL.findall(text)]
+                # Comments blanked to their own line breaks, for the same reasons
+                text = XML_COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), source)
+                pattern, unescape = AXAML_CALL, unescape_axaml
             else:
                 continue
-            for english in matches:
+            for match in pattern.finditer(text):
+                english = unescape(match.group(1))
                 if english.strip():
-                    found.setdefault(english, path.relative_to(ROOT).as_posix())
+                    line = text.count("\n", 0, match.start()) + 1
+                    found.setdefault(english, (path.relative_to(ROOT).as_posix(), line))
     return found
+
+
+def check(strings, codes):
+    """
+    What --check fails on, per language: text in the code with no translation, translations of text the code no
+    longer has, empty translations, and translations that don't keep the English's {0} placeholders. Printed, and
+    in GitHub Actions also as annotations on the files and a summary on the run.
+    """
+    in_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    problems = []  # (file, line or None, message)
+    for code in codes:
+        existing = load(code)
+        lang_file = (LANG_DIR / f"{code}.json").relative_to(ROOT).as_posix()
+        for english, (path, line) in strings.items():
+            if english not in existing:
+                problems.append((path, line, f"No {code} translation for {english!r}"))
+        for english, translated in existing.items():
+            if english not in strings:
+                problems.append((lang_file, None, f"{code}: {english!r} is no longer in the code"))
+            elif not translated.strip():
+                problems.append((lang_file, None, f"{code}: the translation of {english!r} is empty"))
+            elif sorted(PLACEHOLDER.findall(english)) != sorted(PLACEHOLDER.findall(translated)):
+                problems.append((lang_file, None, f"{code}: {translated!r} doesn't keep the placeholders of {english!r}"))
+
+    for path, line, message in problems:
+        print(f"{path}{f':{line}' if line else ''}: {message}")
+        if in_actions:
+            where = f"file={path}" + (f",line={line}" if line else "")
+            # Annotation text can't hold raw line breaks
+            print(f"::error {where}::{message.replace('%', '%25').replace(chr(13), '%0D').replace(chr(10), '%0A')}")
+
+    fix = ("Run `python tools/translate.py` (needs `pip install anthropic` and an API key) to translate new text and "
+           "drop text no longer used, or edit Heroesprofile.Uploader.Desktop/Localization/Lang/{code}.json by hand.")
+    if problems:
+        print(f"\n{len(problems)} problem(s). {fix}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if in_actions and summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            if problems:
+                out.write(f"### Translations: {len(problems)} problem(s)\n\n")
+                for path, line, message in problems[:200]:
+                    out.write(f"- `{path}{f':{line}' if line else ''}` {message}\n")
+                out.write(f"\n{fix}\n")
+            else:
+                out.write(f"### Translations: all {len(strings)} texts translated into {len(codes)} languages\n")
+    return not problems
 
 
 def load(code):
@@ -195,7 +245,7 @@ def main():
     parser = argparse.ArgumentParser(description="Machine-translate missing uploader text into Localization/Lang/{code}.json")
     parser.add_argument("locale", nargs="*", help="languages to fill (default: all)")
     parser.add_argument("--dry-run", action="store_true", help="only list what is missing")
-    parser.add_argument("--check", action="store_true", help="list what is missing and fail if anything is")
+    parser.add_argument("--check", action="store_true", help="fail on missing, no longer used, empty or placeholder-breaking translations (CI)")
     parser.add_argument("--site", help="the heroesprofile website repository, for its wording of the same text")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -209,19 +259,20 @@ def main():
     strings = find_strings()
     print(f"{len(strings)} texts in the code")
 
+    if args.check:
+        sys.exit(0 if check(strings, codes) else 1)
+
     client = None
-    missing_any = False
     for code in codes:
         existing = load(code)
         kept = {english: text for english, text in existing.items() if english in strings}
         missing = [english for english in strings if english not in kept]
         dropped = len(existing) - len(kept)
         print(f"{code}: {len(missing)} missing" + (f", {dropped} no longer used" if dropped else ""))
-        if missing:
-            missing_any = True
-        if args.dry_run or args.check:
+        if args.dry_run:
             for english in missing:
-                print(f"  {english!r}  ({strings[english]})")
+                path, line = strings[english]
+                print(f"  {english!r}  ({path}:{line})")
             continue
 
         if missing and client is None:
@@ -240,9 +291,6 @@ def main():
         still = [english for english in strings if english not in kept]
         if still:
             print(f"  {code}: {len(still)} still missing - run again")
-
-    if args.check and missing_any:
-        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -52,9 +52,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// <summary>
         /// Theme 2 was designed for a narrower window (PR #53's 360px minimum); both scale with
         /// <see cref="UiScale"/>. On Windows the (unscaled) title bar also needs room for the title, the
-        /// size buttons and minimize/maximize/close side by side.
+        /// language and size buttons and minimize/maximize/close side by side.
         /// </summary>
-        public double MinWindowWidth => Math.Max((IsTheme2 ? 360 : 480) * UiScale, OperatingSystem.IsWindows() ? 440 : 0);
+        public double MinWindowWidth => Math.Max((IsTheme2 ? 360 : 480) * UiScale, OperatingSystem.IsWindows() ? 510 : 0);
+
+        /// <summary>The title bar's language button: the language showing, as its code ("EN", "ZH-TW").</summary>
+        public string LanguageCode => Language.ToUpperInvariant();
 
         /// <summary>The 0.5x/0.75x/1x/1.5x/2x size (see <see cref="AppConfig.UiScale"/>).</summary>
         [ObservableProperty]

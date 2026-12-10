@@ -124,10 +124,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             if (!IsLoaded || ViewModel?.LanguageNeedsRestart != true || Owner is not MainWindow main) {
                 return;
             }
-            var restart = T("Restart now");
-            var answer = await MessageDialog.ShowAsync(this, T("Language"),
-                T("The new language shows once the uploader restarts. Restart it now?"), restart, T("Later"));
-            if (answer != restart) {
+            if (!await MainWindow.AskToRestartForLanguageAsync(this)) {
                 return;
             }
             // Save everything first; the main window closing takes this one with it

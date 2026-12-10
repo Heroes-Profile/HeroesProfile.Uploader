@@ -4,9 +4,13 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
+using Heroesprofile.Uploader.Desktop.Localization;
 using Heroesprofile.Uploader.Desktop.Migration;
 using System;
+using System.Linq;
+using System.Threading.Tasks;
 using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
@@ -305,8 +309,52 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             Activate();
         }
 
+        /// <summary>The title bar's language button: the site's languages, and the computer's, with the one picked ticked.</summary>
+        private void LanguageButton_Click(object sender, RoutedEventArgs e)
+        {
+            var picked = ViewModel?.Config.Language ?? "";
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+            var choices = new[] { ("", T("System language")) }.Concat(Languages.Supported.Select(l => (l.Code, l.Name)));
+            foreach (var (code, name) in choices) {
+                var item = new MenuItem {
+                    Header = name,
+                    ToggleType = MenuItemToggleType.Radio,
+                    GroupName = "language",
+                    IsChecked = string.Equals(code, picked, StringComparison.OrdinalIgnoreCase),
+                };
+                item.Click += async (_, __) => await PickLanguageAsync(code);
+                flyout.Items.Add(item);
+            }
+            flyout.ShowAt((Control)sender);
+        }
+
+        /// <summary>Saves <paramref name="code"/> ("" for the computer's language) and offers to restart into it.</summary>
+        private async Task PickLanguageAsync(string code)
+        {
+            if (ViewModel == null) {
+                return;
+            }
+            ViewModel.Config.Language = code == "" ? null : code;
+            ViewModel.SaveConfig();
+            if ((code == "" ? Languages.FromSystem() : code) != Language && await AskToRestartForLanguageAsync(this)) {
+                RestartApp();
+            }
+        }
+
         /// <summary>
-        /// Starts a new copy and quits this one - Settings' language change. If the new copy couldn't be started,
+        /// A new language shows from the next start, so picking one - here or in Settings - asks whether to restart now.
+        /// True for "Restart now".
+        /// </summary>
+        public static async Task<bool> AskToRestartForLanguageAsync(Window owner)
+        {
+            var restart = T("Restart now");
+            var answer = await MessageDialog.ShowAsync(owner, T("Language"),
+                T("The new language shows once the uploader restarts. Restart it now?"), restart, T("Later"));
+            return answer == restart;
+        }
+
+        /// <summary>
+        /// Starts a new copy and quits this one - a language change. If the new copy couldn't be started,
         /// this one keeps running (the new language then shows from the next start).
         /// </summary>
         public void RestartApp()

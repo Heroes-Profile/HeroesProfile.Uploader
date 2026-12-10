@@ -1,5 +1,5 @@
 using System.Net;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Heroesprofile.Uploader.Common;
 using Heroesprofile.Uploader.Desktop.Localization;
@@ -167,14 +167,15 @@ internal static class SourceText
         var c => c,
     });
 
-    // From this file's own path, so it works wherever the build output goes (--artifacts-path, say)
-    private static string RepositoryRoot([CallerFilePath] string thisFile = "")
+    // Recorded by the build (the test project's RepositoryRoot metadata): this file's own path reads /_/... in CI's
+    // deterministic builds, and the build output can be anywhere
+    private static string RepositoryRoot()
     {
-        for (var dir = new FileInfo(thisFile).Directory; dir != null; dir = dir.Parent) {
-            if (File.Exists(Path.Combine(dir.FullName, "Heroesprofile.Uploader.slnx"))) {
-                return dir.FullName;
-            }
+        var root = typeof(SourceText).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "RepositoryRoot")?.Value;
+        if (root == null || !File.Exists(Path.Combine(root, "Heroesprofile.Uploader.slnx"))) {
+            throw new DirectoryNotFoundException($"No repository at {root ?? "(not recorded)"}");
         }
-        throw new DirectoryNotFoundException("Couldn't find the repository from " + thisFile);
+        return root;
     }
 }

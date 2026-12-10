@@ -13,6 +13,12 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
+  <!-- Where the repository is, for LocalizationTests to read the source: CI's deterministic builds record source
+       paths as /_/..., and the build output can be anywhere (dotnet test artifacts path) -->
+  <ItemGroup>
+    <AssemblyMetadata Include="RepositoryRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Heroesprofile.Uploader.Common\Heroesprofile.Uploader.Common.csproj" />
     <ProjectReference Include="..\Heroesprofile.Uploader.Desktop\Heroesprofile.Uploader.Desktop.csproj" />

@@ -1,12 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Heroesprofile.Uploader.Common;
+using Heroesprofile.Uploader.Desktop.Localization;
 using Heroesprofile.Uploader.Desktop.Platform;
 using NLog;
 using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 {
@@ -20,7 +22,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
     public partial class SettingsWindowViewModel : ObservableObject
     {
         private static readonly Logger _log = LogManager.GetCurrentClassLogger();
-        private const string InvalidWebhookMessage = "Invalid url. Must start with http:// or https://";
+        private static string InvalidWebhookMessage => T("Invalid url. Must start with http:// or https://");
 
         public sealed class ThemeChoice
         {
@@ -37,15 +39,15 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         /// <summary>WPF's two themes, plus following the desktop's light/dark setting.</summary>
         public ThemeChoice[] Themes { get; } = {
-            new ThemeChoice("Light", AppConfig.LightTheme),
-            new ThemeChoice("Dark", AppConfig.DarkTheme),
-            new ThemeChoice("Follow system", AppConfig.SystemTheme),
+            new ThemeChoice(T("Light"), AppConfig.LightTheme),
+            new ThemeChoice(T("Dark"), AppConfig.DarkTheme),
+            new ThemeChoice(T("Follow system"), AppConfig.SystemTheme),
         };
 
         /// <summary>The two main-window layouts (see AppConfig.Design): the WPF-style Default, and Lite (Theme 2).</summary>
         public ThemeChoice[] Designs { get; } = {
-            new ThemeChoice("Default", AppConfig.Theme1Design),
-            new ThemeChoice("Lite", AppConfig.Theme2Design),
+            new ThemeChoice(T("Default"), AppConfig.Theme1Design),
+            new ThemeChoice(T("Lite"), AppConfig.Theme2Design),
         };
 
         /// <summary>A main-window size: "1.5x" and its scale.</summary>
@@ -62,6 +64,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             .Select(s => new SizeChoice(s.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x", s))
             .ToArray();
 
+        /// <summary>The computer's language, then each of the site's languages under its own name.</summary>
+        public ThemeChoice[] LanguageChoices { get; } = new[] { new ThemeChoice(T("System language"), "") }
+            .Concat(Languages.Supported.Select(l => new ThemeChoice(l.Name, l.Code)))
+            .ToArray();
+
         private readonly MainWindowViewModel _main;
 
         public SettingsWindowViewModel(MainWindowViewModel main)
@@ -72,6 +79,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             selectedTheme = Array.Find(Themes, t => t.Value == config.Theme) ?? Themes[1];
             selectedDesign = Array.Find(Designs, d => d.Value == config.Design) ?? Designs[0];
             selectedSize = Array.Find(Sizes, z => z.Scale == config.UiScale) ?? Array.Find(Sizes, z => z.Scale == 1);
+            selectedLanguage = Array.Find(LanguageChoices, l => string.Equals(l.Value, config.Language ?? "", StringComparison.OrdinalIgnoreCase)) ?? LanguageChoices[0];
             allowPreReleases = config.AllowPreReleases;
             readRanks = RankReading.IsAvailable && config.ReadRanks;
             showCaptureOutline = config.ShowCaptureOutline;
@@ -84,10 +92,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         // Replay folder
 
         public string ReplayPathHelp => Platforms.Current.ReplayPathIsWinePrefix
-            ? "The Wine/Proton prefix Heroes of the Storm runs in (the folder containing drive_c), a Steam " +
-              "compatdata/<appid> folder, or the Heroes of the Storm \"Accounts\" folder itself."
-            : "Leave empty to use the game's default location. Set it if that folder has moved, " +
-              "or to point at an \"Accounts\" folder somewhere else.";
+            ? T("The Wine/Proton prefix Heroes of the Storm runs in (the folder containing drive_c), a Steam compatdata/<appid> folder, or the Heroes of the Storm \"Accounts\" folder itself.")
+            : T("Leave empty to use the game's default location. Set it if that folder has moved, or to point at an \"Accounts\" folder somewhere else.");
 
         [ObservableProperty]
         private string replayPath;
@@ -105,7 +111,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         {
             var folders = ReplayFolderSetup.Resolve(Platforms.Current, ReplayPath, out var error);
             ReplayPathFound = folders != null;
-            ReplayPathStatus = folders != null ? $"Found: {folders.Accounts}" : error;
+            ReplayPathStatus = folders != null ? T("Found: {0}", folders.Accounts) : error;
         }
 
         /// <summary>A folder picked with Browse or "Use default" applies straight away; typed paths apply on close.</summary>
@@ -158,6 +164,40 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             }
         }
 
+        // Language - picked at startup, so a new one shows from the next start (Localization/Languages.cs)
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(LanguageNeedsRestart))]
+        private ThemeChoice selectedLanguage;
+
+        partial void OnSelectedLanguageChanged(ThemeChoice value)
+        {
+            if (value != null) {
+                _main.Config.Language = value.Value == "" ? null : value.Value;
+            }
+        }
+
+        /// <summary>Shows "Restart the uploader..." while the language picked isn't the one showing.</summary>
+        public bool LanguageNeedsRestart =>
+            SelectedLanguage != null && (SelectedLanguage.Value == "" ? Languages.FromSystem() : SelectedLanguage.Value) != Loc.Language;
+
+        /// <summary>The uploader is showing a translation, not the English it's written in.</summary>
+        public bool IsTranslated => Loc.Language != "en";
+
+        public const string TranslationsUrl = "https://github.com/Heroes-Profile/HeroesProfile.Uploader/tree/master/Heroesprofile.Uploader.Desktop/Localization/Lang";
+
+        /// <summary>The translation files on GitHub, where a better wording can be suggested.</summary>
+        [RelayCommand]
+        private void OpenTranslations()
+        {
+            try {
+                Process.Start(new ProcessStartInfo(TranslationsUrl) { UseShellExecute = true });
+            }
+            catch (Exception ex) {
+                _log.Warn(ex, "Could not open the translations page");
+            }
+        }
+
         // Rank reading - only the Ranks build offers it (RankReading.IsAvailable)
 
         public bool SupportsRankReading => RankReading.IsAvailable;
@@ -167,14 +207,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool IsMacOS => OperatingSystem.IsMacOS();
         public bool IsLinux => OperatingSystem.IsLinux();
 
-        public const string RankReadingConsent =
-            "While a game's loading screen is showing, the uploader will capture the Heroes of the Storm " +
-            "window and read each player's rank from it. It only looks at the game window, only during the " +
-            "loading screen, and never reads or changes the game itself.\n\n" +
-            "After the game, the players' ranks are sent to Heroes Profile with that game's replay.\n\n" +
-            "While rank reading is in beta, the part of the loading screen showing the ten player cards is " +
-            "also uploaded to Heroes Profile, to help build and test it.\n\n" +
-            "Turn on rank reading?";
+        public static string RankReadingConsent =>
+            T("While a game's loading screen is showing, the uploader will capture the Heroes of the Storm window and read each player's rank from it. It only looks at the game window, only during the loading screen, and never reads or changes the game itself.") + "\n\n" +
+            T("After the game, the players' ranks are sent to Heroes Profile with that game's replay.") + "\n\n" +
+            T("While rank reading is in beta, the part of the loading screen showing the ten player cards is also uploaded to Heroes Profile, to help build and test it.") + "\n\n" +
+            T("Turn on rank reading?");
 
         [ObservableProperty]
         private bool readRanks;
@@ -219,11 +256,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         private async Task CheckTwitchKeyAsync()
         {
             if (string.IsNullOrWhiteSpace(TwitchUploaderKey)) {
-                TwitchKeyStatus = "Paste your uploader key first.";
+                TwitchKeyStatus = T("Paste your uploader key first.");
                 return;
             }
             IsCheckingTwitchKey = true;
-            TwitchKeyStatus = "Checking...";
+            TwitchKeyStatus = T("Checking...");
             try {
                 TwitchKeyStatus = await TwitchLiveSession.Validate(TwitchUploaderKey);
             }

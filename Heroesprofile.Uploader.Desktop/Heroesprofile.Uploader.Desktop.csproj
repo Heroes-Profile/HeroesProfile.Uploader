@@ -75,6 +75,8 @@
     <!-- The icon sizes, also embedded under plain reflection-friendly names so the CLI `install`
          command can extract them (for ~/.local/share/icons/hicolor/...) without pulling in Avalonia. -->
     <EmbeddedResource Include="Gui\Assets\icons\*.png;Gui\Assets\icons\*.svg" LogicalName="icons/%(Filename)%(Extension)" />
+    <!-- The translations (Localization/Languages.cs), filled by tools/translate.py -->
+    <EmbeddedResource Include="Localization\Lang\*.json" LogicalName="lang/%(Filename)%(Extension)" />
   </ItemGroup>
 
 

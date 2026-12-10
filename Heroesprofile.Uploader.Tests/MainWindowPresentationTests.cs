@@ -194,6 +194,8 @@ public class MainWindowPresentationTests
     {
         new AppConfig {
             ReplayPath = Path.Combine(TestHome.Folder, "no-replays-here"),
+            // In English whatever language the machine running the tests uses
+            Language = "en",
             Design = design,
             UiScale = uiScale,
         }.Save();

@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 {
@@ -90,28 +91,38 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public string StatusLabel => ShortLabel(UploadStatus);
 
         public static string ShortLabel(UploadStatus status) => status switch {
-            UploadStatus.Success => "Success",
-            UploadStatus.Duplicate => "Duplicate",
-            UploadStatus.InProgress => "In progress",
-            UploadStatus.UploadError => "Upload error",
-            UploadStatus.AiDetected => "AI detected",
-            UploadStatus.Incomplete => "Incomplete",
-            UploadStatus.PtrRegion => "PTR",
-            UploadStatus.TooOld => "Too old",
-            UploadStatus.CustomGame => "Custom game",
-            UploadStatus.Brawl => "Brawl",
-            _ => "Queued",
+            UploadStatus.Success => T("Success"),
+            UploadStatus.Duplicate => T("Duplicate"),
+            UploadStatus.InProgress => T("In progress"),
+            UploadStatus.UploadError => T("Upload error"),
+            UploadStatus.AiDetected => T("AI detected"),
+            UploadStatus.Incomplete => T("Incomplete"),
+            UploadStatus.PtrRegion => T("PTR"),
+            UploadStatus.TooOld => T("Too old"),
+            UploadStatus.CustomGame => T("Custom game"),
+            UploadStatus.Brawl => T("Brawl"),
+            _ => T("Queued"),
         };
 
         /// <summary>
         /// WPF's UploadStatusConverter: the enum name split into words ("UploadError" -> "Upload error"),
-        /// and nothing at all for a replay that hasn't been looked at yet.
+        /// spelled out so each can be translated, and nothing at all for a replay that hasn't been looked at yet.
         /// </summary>
         public string StatusText => FormatStatus(UploadStatus);
 
-        public static string FormatStatus(UploadStatus status) => status == UploadStatus.None
-            ? ""
-            : Regex.Replace(status.ToString(), "([a-z])([A-Z])", m => $"{m.Groups[1].Value} {m.Groups[2].Value.ToLowerInvariant()}");
+        public static string FormatStatus(UploadStatus status) => status switch {
+            UploadStatus.Success => T("Success"),
+            UploadStatus.InProgress => T("In progress"),
+            UploadStatus.UploadError => T("Upload error"),
+            UploadStatus.Duplicate => T("Duplicate"),
+            UploadStatus.AiDetected => T("Ai detected"),
+            UploadStatus.CustomGame => T("Custom game"),
+            UploadStatus.PtrRegion => T("Ptr region"),
+            UploadStatus.Incomplete => T("Incomplete"),
+            UploadStatus.TooOld => T("Too old"),
+            UploadStatus.Brawl => T("Brawl"),
+            _ => "",
+        };
 
         // WPF's UploadColorConverter buckets - each picks a StatusUpload*Brush via a style class, so
         // the colour follows theme switches without any manual refresh.

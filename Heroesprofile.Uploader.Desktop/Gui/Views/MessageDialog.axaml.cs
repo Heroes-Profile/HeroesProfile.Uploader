@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
 using System.Threading.Tasks;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
 {
@@ -21,7 +22,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             dialog.Scaler.LayoutTransform = new ScaleTransform(scale, scale);
             dialog.MessageText.Text = message;
             string pressed = null;
-            foreach (var label in buttons.Length > 0 ? buttons : new[] { "OK" }) {
+            foreach (var label in buttons.Length > 0 ? buttons : new[] { T("OK") }) {
                 var button = new Button { Content = label, MinWidth = 80 };
                 button.Click += (_, __) => {
                     pressed = label;

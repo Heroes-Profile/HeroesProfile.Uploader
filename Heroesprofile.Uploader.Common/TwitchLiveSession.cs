@@ -16,6 +16,7 @@ using MpqDetails = Heroes.ReplayParser.MPQFiles.ReplayDetails;
 using MpqHeader = Heroes.ReplayParser.MPQFiles.MpqHeader;
 using MpqInitData = Heroes.ReplayParser.MPQFiles.ReplayInitData;
 using MpqTrackerEvents = Heroes.ReplayParser.MPQFiles.ReplayTrackerEvents;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Common
 {
@@ -245,10 +246,10 @@ namespace Heroesprofile.Uploader.Common
                     var body = await response.Content.ReadAsStringAsync();
 
                     if (response.StatusCode == HttpStatusCode.Unauthorized) {
-                        return "That key is not valid. Create a new one at heroesprofile.com/Api/Account.";
+                        return T("That key is not valid. Create a new one at heroesprofile.com/Api/Account.");
                     }
                     if (!response.IsSuccessStatusCode) {
-                        return $"Heroes Profile answered {(int)response.StatusCode}. Try again in a minute.";
+                        return T("Heroes Profile answered {0}. Try again in a minute.", (int)response.StatusCode);
                     }
 
                     var json = JObject.Parse(body);
@@ -256,17 +257,17 @@ namespace Heroesprofile.Uploader.Common
                     var active = (bool?)json["entitlement"]?["active"] ?? false;
                     var playerLinked = (bool?)json["player_linked"] ?? false;
 
-                    var message = $"Connected to {channel}.";
-                    message += active ? " The extension is active." : " The extension is not active — see your Heroes Profile account.";
+                    var message = T("Connected to {0}.", channel);
+                    message += " " + (active ? T("The extension is active.") : T("The extension is not active — see your Heroes Profile account."));
                     if (!playerLinked) {
-                        message += " Connect your Battle.net account there too, so your team is labelled.";
+                        message += " " + T("Connect your Battle.net account there too, so your team is labelled.");
                     }
                     return message;
                 }
             }
             catch (Exception ex) {
                 _log.Warn(ex, "Twitch key validation failed");
-                return "Could not reach Heroes Profile. Check your connection and try again.";
+                return T("Could not reach Heroes Profile. Check your connection and try again.");
             }
         }
 
@@ -417,7 +418,7 @@ namespace Heroesprofile.Uploader.Common
                 var response = await client.SendAsync(request);
 
                 if (response.IsSuccessStatusCode) {
-                    RaiseStatus($"Twitch extension updated ({DateTime.Now:t}).");
+                    RaiseStatus(T("Twitch extension updated ({0}).", DateTime.Now.ToString("t")));
                     return;
                 }
 
@@ -441,7 +442,7 @@ namespace Heroesprofile.Uploader.Common
                     }
                     catch {
                     }
-                    RaiseStatus(message ?? "Twitch extension stopped: check your key at heroesprofile.com/Api/Account.");
+                    RaiseStatus(message ?? T("Twitch extension stopped: check your key at heroesprofile.com/Api/Account."));
                     return;
                 }
 

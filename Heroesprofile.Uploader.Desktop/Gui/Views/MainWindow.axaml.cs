@@ -4,9 +4,14 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
+using Heroesprofile.Uploader.Desktop.Localization;
 using Heroesprofile.Uploader.Desktop.Migration;
 using System;
+using System.Linq;
+using System.Threading.Tasks;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
 {
@@ -212,16 +217,17 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             // to this one. Asked again next start if kept.
             var legacyStartedWithWindows = LegacyApp.StartsWithWindows();
             if (OperatingSystem.IsWindows() && LegacyApp.IsInstalled()) {
-                var answer = await MessageDialog.ShowAsync(this, "Old uploader installed", LegacyApp.RemovePrompt, "Uninstall", "Keep for now");
-                if (answer == "Uninstall") {
+                var uninstall = T("Uninstall");
+                var answer = await MessageDialog.ShowAsync(this, T("Old uploader installed"), LegacyApp.RemovePrompt, uninstall, T("Keep for now"));
+                if (answer == uninstall) {
                     try {
                         await System.Threading.Tasks.Task.Run(LegacyApp.Remove);
                     }
                     catch (Exception ex) {
                         _log.Warn(ex, "Could not remove the old uploader");
-                        await MessageDialog.ShowAsync(this, "Old uploader installed",
-                            $"Couldn't uninstall the old uploader: {ex.Message}\n\nYou can uninstall it from Settings → Apps instead. " +
-                            "Your settings and upload history in this app are kept either way.");
+                        await MessageDialog.ShowAsync(this, T("Old uploader installed"),
+                            T("Couldn't uninstall the old uploader: {0}", ex.Message) + "\n\n" +
+                            T("You can uninstall it from Settings → Apps instead. Your settings and upload history in this app are kept either way."));
                     }
                     // It's gone (and stopped), so there's nothing to wait for any more.
                     if (ViewModel?.WaitingForLegacyApp == true && !LegacyApp.IsRunning()) {
@@ -242,8 +248,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             }
 
             if (ViewModel?.WaitingForLegacyApp == true) {
-                var answer = await MessageDialog.ShowAsync(this, "Old uploader running", LegacyApp.RunningWarning, "Quit", "Run anyway");
-                if (answer != "Run anyway") {
+                var runAnyway = T("Run anyway");
+                var answer = await MessageDialog.ShowAsync(this, T("Old uploader running"), LegacyApp.RunningWarning, T("Quit"), runAnyway);
+                if (answer != runAnyway) {
                     Close();
                     return;
                 }
@@ -253,13 +260,14 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             // WPF's WarnIfReplayFolderMissing: without a replay folder nothing gets uploaded, so say so
             // once, up front, and point at the setting.
             if (ViewModel?.ReplayFolderError is string error) {
-                var choice = await MessageDialog.ShowAsync(this, "Replay folder not found",
+                var openSettings = T("Open Settings");
+                var choice = await MessageDialog.ShowAsync(this, T("Replay folder not found"),
                     // Linux leads with the prefix, like Settings: it's the easy pick, and the replays are found from it.
                     $"{error}\n\n" + (OperatingSystem.IsLinux()
-                        ? "Open Settings and select your Wine/Proton prefix (the folder containing drive_c), or the Heroes of the Storm \"Accounts\" folder itself."
-                        : "Open Settings and select the Heroes of the Storm \"Accounts\" folder."),
-                    "Open Settings", "Later");
-                if (choice == "Open Settings") {
+                        ? T("Open Settings and select your Wine/Proton prefix (the folder containing drive_c), or the Heroes of the Storm \"Accounts\" folder itself.")
+                        : T("Open Settings and select the Heroes of the Storm \"Accounts\" folder.")),
+                    openSettings, T("Later"));
+                if (choice == openSettings) {
                     await OpenSettingsAsync();
                 }
             }
@@ -299,6 +307,61 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             Show();
             WindowState = WindowState.Normal;
             Activate();
+        }
+
+        /// <summary>The title bar's language button: the site's languages, and the computer's, with the one picked ticked.</summary>
+        private void LanguageButton_Click(object sender, RoutedEventArgs e)
+        {
+            var picked = ViewModel?.Config.Language ?? "";
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+            var choices = new[] { ("", T("System language")) }.Concat(Languages.Supported.Select(l => (l.Code, l.Name)));
+            foreach (var (code, name) in choices) {
+                var item = new MenuItem {
+                    Header = name,
+                    ToggleType = MenuItemToggleType.Radio,
+                    GroupName = "language",
+                    IsChecked = string.Equals(code, picked, StringComparison.OrdinalIgnoreCase),
+                };
+                item.Click += async (_, __) => await PickLanguageAsync(code);
+                flyout.Items.Add(item);
+            }
+            flyout.ShowAt((Control)sender);
+        }
+
+        /// <summary>Saves <paramref name="code"/> ("" for the computer's language) and offers to restart into it.</summary>
+        private async Task PickLanguageAsync(string code)
+        {
+            if (ViewModel == null) {
+                return;
+            }
+            ViewModel.Config.Language = code == "" ? null : code;
+            ViewModel.SaveConfig();
+            if ((code == "" ? Languages.FromSystem() : code) != Language && await AskToRestartForLanguageAsync(this)) {
+                RestartApp();
+            }
+        }
+
+        /// <summary>
+        /// A new language shows from the next start, so picking one - here or in Settings - asks whether to restart now.
+        /// True for "Restart now".
+        /// </summary>
+        public static async Task<bool> AskToRestartForLanguageAsync(Window owner)
+        {
+            var restart = T("Restart now");
+            var answer = await MessageDialog.ShowAsync(owner, T("Language"),
+                T("The new language shows once the uploader restarts. Restart it now?"), restart, T("Later"));
+            return answer == restart;
+        }
+
+        /// <summary>
+        /// Starts a new copy and quits this one - a language change. If the new copy couldn't be started,
+        /// this one keeps running (the new language then shows from the next start).
+        /// </summary>
+        public void RestartApp()
+        {
+            if (AppRestart.StartNewCopy(minimized: !IsVisible)) {
+                QuitForReal();
+            }
         }
 
         /// <summary>The tray icon's "Quit" item.</summary>

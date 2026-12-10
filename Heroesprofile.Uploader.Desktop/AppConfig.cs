@@ -101,6 +101,12 @@ namespace Heroesprofile.Uploader.Desktop
         public bool TwitchExtension { get; set; }
 
         /// <summary>
+        /// The language the uploader shows, as one of <see cref="Localization.Languages.Supported"/>' codes ("de",
+        /// "zh-TW"...), or null to follow the computer's language. Settings -> Language; read at startup.
+        /// </summary>
+        public string Language { get; set; }
+
+        /// <summary>
         /// Twitch uploader key, in plain text in memory only. What's written to config.json is
         /// <see cref="IPlatform.ProtectSecret"/>'s version: DPAPI-encrypted for the current user on
         /// Windows (as the WPF app stored it), as-is in the 0600 config file elsewhere.

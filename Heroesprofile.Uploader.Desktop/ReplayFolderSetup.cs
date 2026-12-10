@@ -2,6 +2,7 @@ using Heroesprofile.Uploader.Common;
 using Heroesprofile.Uploader.Desktop.Platform;
 using NLog;
 using System.IO;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop
 {
@@ -41,11 +42,11 @@ namespace Heroesprofile.Uploader.Desktop
             if (string.IsNullOrWhiteSpace(configured)) {
                 var defaultFolder = platform.DefaultReplayFolder;
                 if (defaultFolder == null) {
-                    error = "No Wine/Proton prefix is set yet.";
+                    error = T("No Wine/Proton prefix is set yet.");
                     return null;
                 }
                 if (!Directory.Exists(defaultFolder)) {
-                    error = $"Couldn't find your replay folder at {defaultFolder}.";
+                    error = T("Couldn't find your replay folder at {0}.", defaultFolder);
                     return null;
                 }
                 return new Folders(defaultFolder, platform.DefaultBattleLobbyFolder);
@@ -55,14 +56,14 @@ namespace Heroesprofile.Uploader.Desktop
             if (platform.ReplayPathIsWinePrefix) {
                 var accounts = WinePrefix.FindAccounts(path);
                 if (accounts == null) {
-                    error = $"Couldn't find a Heroes of the Storm \"Accounts\" folder in the prefix {path}.";
+                    error = T("Couldn't find a Heroes of the Storm \"Accounts\" folder in the prefix {0}.", path);
                     return null;
                 }
                 return new Folders(accounts, WinePrefix.FindTemp(path));
             }
 
             if (!Directory.Exists(path)) {
-                error = $"The replay folder {path} doesn't exist.";
+                error = T("The replay folder {0} doesn't exist.", path);
                 return null;
             }
             return new Folders(path, platform.DefaultBattleLobbyFolder);

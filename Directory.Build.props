@@ -7,12 +7,15 @@
     switch the package itself defines (see its GitVersionTask.props) that short-circuits all of its
     targets. Directory.Build.props is auto-imported by every project evaluated under this directory
     during restore/build, including the submodule's, so setting it here reaches Heroes.ReplayParser
-    without needing -p:DisableGitVersionTask=true on every command line. $(MSBuildRuntimeType) is
-    "Core" under the dotnet CLI and "Full" under Visual Studio / msbuild.exe (where GitVersionTask.MsBuild
-    loads fine), so builds from Visual Studio are unaffected.
+    without needing -p:DisableGitVersionTask=true on every command line.
+
+    Off under Visual Studio / msbuild.exe too, where the task does load: a submodule is always checked
+    out as a detached HEAD, from which GitVersion can't work out a version, so it leaves NuGetVersion
+    empty and the parser's build fails (MSB4044 on GetAssemblyVersion). Every build - CLI, CI, releases,
+    Visual Studio - now versions the parser the same way.
   -->
   <PropertyGroup>
-    <DisableGitVersionTask Condition="'$(MSBuildRuntimeType)' == 'Core'">true</DisableGitVersionTask>
+    <DisableGitVersionTask>true</DisableGitVersionTask>
   </PropertyGroup>
 
   <!--

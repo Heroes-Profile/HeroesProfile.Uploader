@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Heroesprofile.Uploader.Common;
 using Heroesprofile.Uploader.Desktop.Migration;
+using Heroesprofile.Uploader.Desktop.Localization;
 using Heroesprofile.Uploader.Desktop.Platform;
 using Heroesprofile.Uploader.Desktop.Updates;
 using NLog;
@@ -13,6 +14,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using static Heroesprofile.Uploader.Common.Loc;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 {
@@ -35,7 +37,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// WPF's title: "Heroesprofile.com Uploader v2.9" (patch and prerelease only when there is one), with
         /// "(Rank Reading)" in the Ranks build so a screenshot shows which build it is.
         /// </summary>
-        public string WindowTitle { get; } = $"Heroesprofile.com Uploader {VersionString(ReleaseVersion.Current())}{(RankReading.IsAvailable ? " (Rank Reading)" : "")}";
+        public string WindowTitle { get; } = $"Heroesprofile.com Uploader {VersionString(ReleaseVersion.Current())}{(RankReading.IsAvailable ? $" ({T("Rank Reading")})" : "")}";
 
         /// <summary>Theme 2's footer shows the version (Theme 1 has it in the title only, as in WPF).</summary>
         public string VersionText { get; } = VersionString(ReleaseVersion.Current());
@@ -50,9 +52,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// <summary>
         /// Theme 2 was designed for a narrower window (PR #53's 360px minimum); both scale with
         /// <see cref="UiScale"/>. On Windows the (unscaled) title bar also needs room for the title, the
-        /// size buttons and minimize/maximize/close side by side.
+        /// language and size buttons and minimize/maximize/close side by side.
         /// </summary>
-        public double MinWindowWidth => Math.Max((IsTheme2 ? 360 : 480) * UiScale, OperatingSystem.IsWindows() ? 440 : 0);
+        public double MinWindowWidth => Math.Max((IsTheme2 ? 360 : 480) * UiScale, OperatingSystem.IsWindows() ? 510 : 0);
+
+        /// <summary>The title bar's language button: the language showing, as its code ("EN", "ZH-TW").</summary>
+        public string LanguageCode => Language.ToUpperInvariant();
 
         /// <summary>The 0.5x/0.75x/1x/1.5x/2x size (see <see cref="AppConfig.UiScale"/>).</summary>
         [ObservableProperty]
@@ -90,19 +95,19 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         /// <summary>Theme 2: "1,234 replays" under the list.</summary>
         [ObservableProperty]
-        private string listCaption = "0 replays";
+        private string listCaption = T("{0} replays", 0);
 
         /// <summary>Theme 2's header status colour: uploading (in progress) or with failed uploads.</summary>
         [ObservableProperty]
         private bool isUploading;
 
-        public string FailedUploadsText => FailedCount == 1 ? "1 upload failed" : $"{FailedCount:N0} uploads failed";
+        public string FailedUploadsText => FailedCount == 1 ? T("1 upload failed") : T("{0} uploads failed", FailedCount.ToString("N0"));
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(FailedUploadsText))]
         private int failedCount;
 
-        public string PauseButtonTooltip => IsPaused ? "Resume uploading" : "Pause uploading";
+        public string PauseButtonTooltip => IsPaused ? T("Resume uploading") : T("Pause uploading");
 
         [ObservableProperty]
         private ObservableCollection<ReplayRowViewModel> rows = new ObservableCollection<ReplayRowViewModel>();
@@ -112,7 +117,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         /// <summary>The bold line above the counts: Manager's own "Idle"/"Uploading...", or "Paused".</summary>
         [ObservableProperty]
-        private string statusText = Heroesprofile.Uploader.Common.Manager.IdleStatus;
+        private string statusText = StatusFor(Heroesprofile.Uploader.Common.Manager.IdleStatus);
 
         /// <summary>
         /// Set when no replay folder could be found at startup - the view shows it the way the WPF app's
@@ -135,7 +140,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         [ObservableProperty]
         private bool showRestartBanner;
 
-        private const string UpdateDownloadedText = "An update is downloaded and will be installed when you restart the uploader.";
+        private static string UpdateDownloadedText => T("An update is downloaded and will be installed when you restart the uploader.");
 
         /// <summary>The banner's text: what's waiting, or that "Restart now." couldn't install it (the link stays, to try again).</summary>
         [ObservableProperty]
@@ -169,19 +174,34 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool SupportsAppMenuEntry => OperatingSystem.IsLinux();
 
         // The WPF wording, adjusted where the OS calls it something else.
-        public string StartOnLoginLabel => OperatingSystem.IsWindows() ? "Start with windows" : "Start on login";
-        public string MinimizeToTrayLabel => OperatingSystem.IsMacOS() ? "Minimize to menu bar" : "Minimize to tray";
+        public string StartOnLoginLabel => OperatingSystem.IsWindows() ? T("Start with windows") : T("Start on login");
+        public string MinimizeToTrayLabel => OperatingSystem.IsMacOS() ? T("Minimize to menu bar") : T("Minimize to tray");
 
         /// <summary>Title of the replay folder picker in Settings.</summary>
         public static string BrowseTitle => Platforms.Current.ReplayPathIsWinePrefix
-            ? "Select the Wine/Proton prefix (or the Heroes of the Storm \"Accounts\" folder)"
-            : "Select the Heroes of the Storm \"Accounts\" folder";
+            ? T("Select the Wine/Proton prefix (or the Heroes of the Storm \"Accounts\" folder)")
+            : T("Select the Heroes of the Storm \"Accounts\" folder");
 
         private ReplayListBridge _bridge;
 
-        public MainWindowViewModel()
+        public MainWindowViewModel() : this(LoadConfigAndLanguage())
         {
-            Config = LoadConfigSafely();
+        }
+
+        /// <summary>
+        /// Reads config.json and picks the language from it - in the call to the constructor below, so before this
+        /// class's field initializers, some of which are text to show.
+        /// </summary>
+        private static AppConfig LoadConfigAndLanguage()
+        {
+            var config = LoadConfigSafely();
+            Languages.Apply(config.Language);
+            return config;
+        }
+
+        private MainWindowViewModel(AppConfig config)
+        {
+            Config = config;
             design = Config.Design;
             uiScale = Config.UiScale;
 
@@ -306,9 +326,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             foreach (var line in StatusCounts.Concat(StatChips)) {
                 line.Count = totals != null && totals.TryGetValue(line.Status, out var n) ? n : 0;
             }
-            StatusText = Manager == null ? Heroesprofile.Uploader.Common.Manager.IdleStatus
-                : IsPaused ? "Paused"
-                : Manager.Status;
+            StatusText = Manager == null ? StatusFor(Heroesprofile.Uploader.Common.Manager.IdleStatus)
+                : IsPaused ? T("Paused")
+                : StatusFor(Manager.Status);
             // Fully qualified: the "Manager" property on this class shadows the "Manager" type name.
             IsUploading = !IsPaused && Manager?.Status == Heroesprofile.Uploader.Common.Manager.UploadingStatus;
             FailedCount = StatusCounts.Where(l => l.Status == UploadStatus.UploadError).Sum(l => l.Count);
@@ -317,8 +337,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         private void UpdateListCaption()
         {
-            ListCaption = Rows.Count == 1 ? "1 replay" : $"{Rows.Count:N0} replays";
+            ListCaption = Rows.Count == 1 ? T("1 replay") : T("{0} replays", Rows.Count.ToString("N0"));
         }
+
+        /// <summary>Manager's status ("Idle", "Uploading..."), as shown.</summary>
+        private static string StatusFor(string managerStatus) =>
+            managerStatus == Heroesprofile.Uploader.Common.Manager.UploadingStatus ? T("Uploading...") : T("Idle");
 
         partial void OnIsPausedChanged(bool value)
         {
@@ -372,7 +396,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         {
             Config.TwitchExtension = value;
             Manager?.SetTwitchEnabled(value);
-            TwitchStatus = value ? "Twitch extension on. Waiting for a game." : "";
+            TwitchStatus = value ? T("Twitch extension on. Waiting for a game.") : "";
             SaveConfig();
         }
 
@@ -572,7 +596,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         private async Task CheckForUpdateCoreAsync(bool manual)
         {
             if (manual) {
-                UpdateStatusText = "Checking…";
+                UpdateStatusText = T("Checking…");
                 _updateReleaseUrl = null;
             }
 
@@ -588,7 +612,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
                 case AppUpdater.Outcome.NoUpdate:
                     if (manual) {
-                        UpdateStatusText = "You're up to date.";
+                        UpdateStatusText = T("You're up to date.");
                     }
                     break;
 
@@ -600,7 +624,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
                 default: // Failed - already logged.
                     if (manual) {
-                        UpdateStatusText = "Couldn't check for updates - see log.";
+                        UpdateStatusText = T("Couldn't check for updates - see log.");
                     }
                     break;
             }
@@ -616,20 +640,20 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
                 var release = await new ReleaseChecker().FindNewerAsync(Config.UpdateRepository, Config.AllowPreReleases);
                 if (release == null) {
                     if (manual) {
-                        UpdateStatusText = "You're up to date.";
+                        UpdateStatusText = T("You're up to date.");
                     }
                 } else {
                     if (_updateReleaseUrl != release.Url) {
                         _log.Info($"Update available: v{release.Version} ({release.Url}) - this copy can't install it itself.");
                     }
                     _updateReleaseUrl = release.Url;
-                    UpdateStatusText = $"Update available: v{release.Version} — click to open the release page.";
+                    UpdateStatusText = T("Update available: v{0} — click to open the release page.", release.Version);
                 }
             }
             catch (Exception ex) {
                 _log.Warn(ex, "Update check failed");
                 if (manual) {
-                    UpdateStatusText = "Couldn't check for updates - see log.";
+                    UpdateStatusText = T("Couldn't check for updates - see log.");
                 }
             }
         }
@@ -667,7 +691,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
                 // The updater didn't start, so nothing was stopped: keep uploading, and say so where the
                 // user just clicked.
                 _log.Error(ex, "Restart now failed");
-                RestartBannerText = "Couldn't install the update - see log.";
+                RestartBannerText = T("Couldn't install the update - see log.");
                 _restarting = false;
             }
         }

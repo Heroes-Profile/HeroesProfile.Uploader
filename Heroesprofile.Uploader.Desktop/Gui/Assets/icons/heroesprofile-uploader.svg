@@ -39,7 +39,12 @@
 <clipPath id="clip_13">
 <path transform="matrix(1,0,0,-1,-260.94,523.81)" d="M0 1080H1920V0H0Z"/>
 </clipPath>
+<mask id="badge_cut" maskUnits="userSpaceOnUse" x="0" y="0" width="532.12" height="532.12">
+<rect width="532.12" height="532.12" fill="#ffffff"/>
+<circle cx="434.43" cy="99.77" r="110.17" fill="#000000"/>
+</mask>
 </defs>
+<g mask="url(#badge_cut)">
 <g clip-path="url(#clip_1)">
 <g inkscape:groupmode="layer" inkscape:label="Layer 19">
 <path transform="matrix(1,0,0,-1,136.27939,445.1002)" d="M0 0-93.891 162.544 7.297 371.832 241.317 372.02 351.277 176.629 250.428-19.693H14.052Z" fill="#ffffff"/>
@@ -122,5 +127,10 @@
 </g>
 </g>
 </g>
+</g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Upload badge">
+<circle cx="434.43" cy="99.77" r="91.46" fill="#213d7a"/>
+<polygon points="434.43,39.49 485.66,90.63 452.72,90.63 452.72,160.05 416.13,160.05 416.13,90.63 383.19,90.63" fill="#ffffff"/>
 </g>
 </svg>

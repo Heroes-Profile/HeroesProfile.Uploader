@@ -243,6 +243,33 @@ public sealed class UploaderTests : IDisposable
         Assert.Equal(4, server.Requests.Count);
     }
 
+    [Fact]
+    public async Task A_replay_is_not_held_open_while_waiting_to_try_again()
+    {
+        var throttled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new FakeServer(
+            Json("""{ "exists": false }"""),
+            request => {
+                throttled.SetResult();
+                return Status(HttpStatusCode.TooManyRequests)(request);
+            },
+            Json(UploadResult("Success")));
+        var file = Replay();
+        var uploader = new Common.Uploader(new HttpClient(server), TimeSpan.FromSeconds(3));
+
+        var upload = uploader.Upload(null!, file, PostMatchPage: false);
+        await throttled.Task;
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+
+        // Throws if the upload still has the file open.
+        using (File.Open(_replay, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+        }
+        Assert.False(upload.IsCompleted);
+
+        await upload;
+        Assert.Equal(UploadStatus.Success, file.UploadStatus);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.BadRequest)]

@@ -18,5 +18,7 @@ namespace Heroesprofile.Uploader.Common
         TooOld,
         // Added after the others so the numbers of existing values don't change.
         Brawl,
+        // The site looked at the replay and won't take it, e.g. a game dated in the future.
+        Rejected,
     }
 }

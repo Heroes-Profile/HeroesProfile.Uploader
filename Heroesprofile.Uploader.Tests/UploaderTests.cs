@@ -268,6 +268,18 @@ public sealed class UploaderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_replay_the_site_rejects_is_not_an_upload_error()
+    {
+        // An upload error isn't kept in the history, so the same file would be sent again at every start.
+        var server = new FakeServer(Json("""{ "exists": false }"""), Json(UploadResult("Rejected")));
+        var file = Replay();
+
+        await UploaderFor(server).Upload(null!, file, PostMatchPage: false);
+
+        Assert.Equal(UploadStatus.Rejected, file.UploadStatus);
+    }
+
+    [Fact]
     public async Task A_status_the_uploader_does_not_know_is_an_upload_error()
     {
         var server = new FakeServer(Json("""{ "exists": false }"""), Json(UploadResult("SomethingNew")));

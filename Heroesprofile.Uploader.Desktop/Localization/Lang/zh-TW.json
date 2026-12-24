@@ -78,6 +78,7 @@
     "Read ranks from the loading screen": "從載入畫面讀取段位",
     "Reads each player's Storm League rank from the game's loading screen and sends it to Heroes Profile with the game's replay, so matches show real ranks. Only the game window is captured, only during the loading screen.": "從遊戲載入畫面讀取每位玩家的風暴聯賽段位，並連同該場重播傳送到 Heroes Profile，讓對戰顯示真實段位。只擷取遊戲視窗，且只在載入畫面期間。",
     "Reads the game's window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages.": "在 Wine 或 Proton（X11 或 XWayland）下讀取遊戲視窗。玩家名稱以應用程式內建的 Tesseract 讀取（英文字母）。若要讀取其他文字的名稱，請安裝 tesseract-ocr 及 tesseract-ocr-kor、-rus 等；應用程式也會用它讀取這些額外語言。",
+    "Rejected": "已拒絕",
     "Replay folder": "重播資料夾",
     "Replay folder not found": "找不到重播資料夾",
     "Replay folder, webhook and theme": "重播資料夾、Webhook 和主題",

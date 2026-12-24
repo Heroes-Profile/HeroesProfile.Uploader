@@ -78,6 +78,7 @@
     "Read ranks from the loading screen": "로딩 화면에서 등급 판독",
     "Reads each player's Storm League rank from the game's loading screen and sends it to Heroes Profile with the game's replay, so matches show real ranks. Only the game window is captured, only during the loading screen.": "게임 로딩 화면에서 각 플레이어의 폭풍 리그 등급을 읽어 게임 리플레이와 함께 Heroes Profile로 보내므로 경기에 실제 등급이 표시됩니다. 게임 창만, 로딩 화면 동안에만 캡처합니다.",
     "Reads the game's window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages.": "Wine 또는 Proton(X11 또는 XWayland)에서 게임 창을 읽습니다. 플레이어 이름은 앱에 포함된 Tesseract로 읽습니다(영문자). 다른 문자로 된 이름을 읽으려면 tesseract-ocr과 tesseract-ocr-kor, -rus 등을 설치하세요. 앱이 추가 언어는 그것으로도 읽습니다.",
+    "Rejected": "거부됨",
     "Replay folder": "리플레이 폴더",
     "Replay folder not found": "리플레이 폴더를 찾을 수 없음",
     "Replay folder, webhook and theme": "리플레이 폴더, 웹후크, 테마",

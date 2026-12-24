@@ -125,7 +125,8 @@ namespace Heroesprofile.Uploader.Common
         private async Task<(UploadStatus Status, int ReplayId)> UploadFile(Replay replay_results, string fingerprint, string file, bool PostMatchPage)
         {
             try {
-                string response;
+                string response = null;
+                TimeSpan? throttled = null;
                 // A multipart/form-data POST with the replay as its "file" part - what WebClient.UploadFile sent.
                 using (var stream = File.OpenRead(file))
                 using (var fileContent = new StreamContent(stream))
@@ -138,15 +139,22 @@ namespace Heroesprofile.Uploader.Common
                         UploaderSigning.Sign(request.Headers, UploaderSigning.FileHash(file));
                     }
                     using (var reply = await _client.SendAsync(request)) {
-                        if (!reply.IsSuccessStatusCode) {
-                            if (await WaitIfThrottled(reply)) {
-                                return await UploadFile(replay_results, fingerprint, file, PostMatchPage);
+                        throttled = ThrottleDelay(reply);
+                        if (throttled == null) {
+                            if (!reply.IsSuccessStatusCode) {
+                                _log.Warn($"Error uploading file '{file}': HTTP {(int)reply.StatusCode} {Describe(await reply.Content.ReadAsStringAsync())}");
+                                return (UploadStatus.UploadError, 0);
                             }
-                            _log.Warn($"Error uploading file '{file}': HTTP {(int)reply.StatusCode} {Describe(await reply.Content.ReadAsStringAsync())}");
-                            return (UploadStatus.UploadError, 0);
+                            response = await reply.Content.ReadAsStringAsync();
                         }
-                        response = await reply.Content.ReadAsStringAsync();
                     }
+                }
+
+                // Only once the replay is closed: this can be an hour or more, and holding it open that long
+                // would keep it from being moved or deleted.
+                if (throttled is TimeSpan delay) {
+                    await Task.Delay(delay);
+                    return await UploadFile(replay_results, fingerprint, file, PostMatchPage);
                 }
 
                 UploadResult result = UploadResult.FromJson(response);
@@ -334,14 +342,23 @@ namespace Heroesprofile.Uploader.Common
         /// <returns>true if it was a "too many requests" response and the caller should retry</returns>
         private async Task<bool> WaitIfThrottled(HttpResponseMessage reply)
         {
-            if (reply.StatusCode == HttpStatusCode.TooManyRequests) {
-                var delay = RetryAfter(reply) ?? _throttleDelay;
-                _log.Warn($"Too many requests, waiting {delay}");
+            if (ThrottleDelay(reply) is TimeSpan delay) {
                 await Task.Delay(delay);
                 return true;
             } else {
                 return false;
             }
+        }
+
+        /// <summary>How long to wait before retrying after a "too many requests" response, or null if it wasn't one.</summary>
+        private TimeSpan? ThrottleDelay(HttpResponseMessage reply)
+        {
+            if (reply.StatusCode != HttpStatusCode.TooManyRequests) {
+                return null;
+            }
+            var delay = RetryAfter(reply) ?? _throttleDelay;
+            _log.Warn($"Too many requests, waiting {delay}");
+            return delay;
         }
 
         private static TimeSpan? RetryAfter(HttpResponseMessage reply)

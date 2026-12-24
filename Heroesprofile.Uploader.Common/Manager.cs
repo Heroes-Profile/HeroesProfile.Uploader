@@ -41,6 +41,17 @@ namespace Heroesprofile.Uploader.Common
         private ILiveMonitor _live_monitor;
         private ILiveProcessor _liveProcessor;
         private TimeSpan _waitTime = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// The least time between two saves of the replay list while a backlog uploads. Each save writes the
+        /// whole list, so saving after every replay costs more the more there are. Getting killed in between
+        /// loses at most this much: those replays are checked again at the next start and found to be duplicates.
+        /// </summary>
+        internal TimeSpan SaveInterval { get; set; } = TimeSpan.FromSeconds(5);
+        private readonly object _saveLock = new object();
+        private readonly Stopwatch _sinceSave = new Stopwatch();
+        private bool _savePending;
+        private bool _stopped;
         public event PropertyChangedEventHandler PropertyChanged;
 
         // Signaled (set) = not paused. Starts signaled so a Manager that's never paused behaves
@@ -372,6 +383,10 @@ namespace Heroesprofile.Uploader.Common
         {
             _monitor.Stop();
             processingQueue.CompleteAdding();
+            lock (_saveLock) {
+                _stopped = true;
+            }
+            SavePendingReplayList();
         }
 
         /// <summary>
@@ -476,7 +491,7 @@ namespace Heroesprofile.Uploader.Common
                             }
                         }
                     }
-                    SaveReplayList();
+                    SaveReplayListSoon();
                     if (ShouldDelete(file, replay)) {
                         //DeleteReplay(file);
                     }
@@ -505,8 +520,39 @@ namespace Heroesprofile.Uploader.Common
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Aggregates)));
         }
 
+        /// <summary>
+        /// Saves the replay list now, or once <see cref="SaveInterval"/> has passed since the last save. Only
+        /// one save is ever waiting; it writes whatever the list holds by then.
+        /// </summary>
+        private void SaveReplayListSoon()
+        {
+            lock (_saveLock) {
+                if (_savePending) {
+                    return;
+                }
+                var wait = SaveInterval - _sinceSave.Elapsed;
+                if (_stopped || !_sinceSave.IsRunning || wait <= TimeSpan.Zero) {
+                    SaveReplayList();
+                    return;
+                }
+                _savePending = true;
+                Task.Delay(wait).ContinueWith(_ => SavePendingReplayList(), TaskScheduler.Default).Forget();
+            }
+        }
+
+        private void SavePendingReplayList()
+        {
+            lock (_saveLock) {
+                if (_savePending) {
+                    SaveReplayList();
+                }
+            }
+        }
+
+        // Call with _saveLock held.
         private void SaveReplayList()
         {
+            _savePending = false;
             try {
                 // save only replays with fixed status. Will retry failed ones on next launch.
                 var ignored = new[] { UploadStatus.None, UploadStatus.UploadError, UploadStatus.InProgress };
@@ -515,6 +561,7 @@ namespace Heroesprofile.Uploader.Common
             catch (Exception ex) {
                 _log.Error(ex, "Error saving replay list");
             }
+            _sinceSave.Restart();
         }
 
         /// <summary>

@@ -78,6 +78,70 @@ public class ManagerTests
         Assert.Equal(Manager.IdleStatus, manager.Status);
     }
 
+    /// <summary>Records what each save of the replay list wrote.</summary>
+    private sealed class RecordingStorage(params ReplayFile[] files) : IReplayStorage
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<int> Saved { get; } = new();
+        public void Save(IEnumerable<ReplayFile> saved) => Saved.Enqueue(saved.Count());
+        public IEnumerable<ReplayFile> Load() => files;
+    }
+
+    private sealed class SuccessfulUploader : IUploader
+    {
+        public Task CheckDuplicate(IEnumerable<ReplayFile> replays) => Task.CompletedTask;
+
+        public Task Upload(Replay replay_results, ReplayFile file, bool PostMatchPage)
+        {
+            file.UploadStatus = UploadStatus.Success;
+            return Task.CompletedTask;
+        }
+
+        public Task<UploadStatus> Upload(Replay replay_results, string fingerprint, string file, bool PostMatchPage) =>
+            throw new NotSupportedException();
+    }
+
+    private static async Task<(Manager Manager, RecordingStorage Storage)> UploadBacklog(int count, TimeSpan saveInterval)
+    {
+        var files = Enumerable.Range(0, count).Select(i => new ReplayFile($"{i}.StormReplay")).ToArray();
+        var storage = new RecordingStorage(files);
+        var manager = new Manager(storage) { SaveInterval = saveInterval };
+        var monitor = new NoMonitor();
+        manager.Start(monitor, monitor, new EligibleAnalyzer(), new SuccessfulUploader(), null!);
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (files.Any(f => f.UploadStatus != UploadStatus.Success) && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        // The last replay's save comes just after its status.
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        return (manager, storage);
+    }
+
+    [Fact]
+    public async Task A_backlog_does_not_save_the_whole_list_after_every_replay()
+    {
+        var (manager, storage) = await UploadBacklog(50, TimeSpan.FromMinutes(10));
+
+        // The first straight away, so a single game is on disk as soon as it's uploaded; the rest wait.
+        Assert.Equal(1, Assert.Single(storage.Saved));
+
+        manager.Stop();
+        Assert.Equal(new[] { 1, 50 }, storage.Saved);
+    }
+
+    [Fact]
+    public async Task A_waiting_save_happens_without_another_replay()
+    {
+        var (manager, storage) = await UploadBacklog(50, TimeSpan.FromMilliseconds(500));
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (storage.Saved.LastOrDefault() != 50 && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        Assert.Equal(50, storage.Saved.LastOrDefault());
+        manager.Stop();
+    }
+
     [Fact]
     public void Retry_failed_requeues_only_the_failed_uploads()
     {

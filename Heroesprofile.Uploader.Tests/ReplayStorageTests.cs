@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Heroesprofile.Uploader.Tests;
 
-/// <summary>replays_v8.xml, the upload history - in a scratch folder.</summary>
+/// <summary>replays_v8.xml, the upload history before replays.db - in a scratch folder.</summary>
 public sealed class ReplayStorageTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("hp-storage-").FullName;
@@ -11,20 +11,6 @@ public sealed class ReplayStorageTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     private string HistoryFile => Path.Combine(_dir, "replays_v8.xml");
-
-    [Fact]
-    public void The_replay_id_is_kept_in_the_upload_history()
-    {
-        var storage = new ReplayStorage(HistoryFile);
-        storage.Save(new[] {
-            new ReplayFile { Filename = "a.StormReplay", UploadStatus = UploadStatus.Success, ReplayId = 65484996 },
-        });
-
-        var loaded = Assert.Single(storage.Load());
-
-        Assert.Equal(65484996, loaded.ReplayId);
-        Assert.Equal(UploadStatus.Success, loaded.UploadStatus);
-    }
 
     [Fact]
     public void History_from_before_replay_ids_still_loads()

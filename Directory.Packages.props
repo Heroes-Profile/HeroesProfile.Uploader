@@ -8,6 +8,8 @@
   -->
 
   <ItemGroup Label="Common">
+    <!-- The upload history (replays.db); brings its own SQLite build for each OS -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Nito.AsyncEx.Coordination" Version="5.1.2" />
     <PackageVersion Include="NLog" Version="6.2.2" />

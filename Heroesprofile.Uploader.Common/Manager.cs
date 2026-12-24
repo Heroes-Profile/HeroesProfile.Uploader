@@ -41,6 +41,15 @@ namespace Heroesprofile.Uploader.Common
         private ILiveMonitor _live_monitor;
         private ILiveProcessor _liveProcessor;
         private TimeSpan _waitTime = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// How long after each failure in a row a replay is tried again by itself. After the last one it's left
+        /// for Retry failed or the next start, so a replay the site can't take isn't sent forever.
+        /// </summary>
+        internal TimeSpan[] RetryDelays { get; set; } = {
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromHours(1), TimeSpan.FromHours(3),
+        };
+        private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
         public event PropertyChangedEventHandler PropertyChanged;
 
         // Signaled (set) = not paused. Starts signaled so a Manager that's never paused behaves
@@ -370,6 +379,7 @@ namespace Heroesprofile.Uploader.Common
 
         public void Stop()
         {
+            _stopping.Cancel();
             _monitor.Stop();
             processingQueue.CompleteAdding();
         }
@@ -390,6 +400,31 @@ namespace Heroesprofile.Uploader.Common
                 _log.Info($"Retrying {failed.Count} failed upload(s)");
             }
             return failed.Count;
+        }
+
+        /// <summary>
+        /// Queues a replay whose upload just failed again after the next of <see cref="RetryDelays"/>, so a
+        /// dropped connection or a site outage doesn't leave it failed until someone notices.
+        /// </summary>
+        private async Task RetryLater(ReplayFile file)
+        {
+            var attempt = ++file.FailedAttempts;
+            if (attempt > RetryDelays.Length) {
+                return;
+            }
+            try {
+                await Task.Delay(RetryDelays[attempt - 1], _stopping.Token);
+            }
+            catch (OperationCanceledException) {
+                return;
+            }
+            // Retry failed may have got there first; if that failed too, its own wait is the one that counts.
+            if (file.UploadStatus != UploadStatus.UploadError || file.FailedAttempts != attempt) {
+                return;
+            }
+            _log.Info($"Retrying {file} by itself (attempt {attempt} of {RetryDelays.Length})");
+            file.UploadStatus = UploadStatus.None;
+            processingQueue.Add(file);
         }
 
         // Files is added to from background threads without a lock, so a plain enumeration can race an
@@ -490,6 +525,9 @@ namespace Heroesprofile.Uploader.Common
                     if (file != null && file.UploadStatus == UploadStatus.InProgress) {
                         file.UploadStatus = UploadStatus.UploadError;
                     }
+                }
+                if (file?.UploadStatus == UploadStatus.UploadError) {
+                    RetryLater(file).Forget();
                 }
             }
         }

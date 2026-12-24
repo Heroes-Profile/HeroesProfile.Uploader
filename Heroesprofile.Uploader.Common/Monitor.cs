@@ -14,6 +14,7 @@ namespace Heroesprofile.Uploader.Common
         protected string ProfilePath { get { return ReplayLocation.Current; } }
         protected FileSystemWatcher _watcher;
         private string _watchedPath;
+        private bool _scanFailed;
 
         /// <summary>
         /// Fires when a new replay file is found
@@ -74,11 +75,17 @@ namespace Heroesprofile.Uploader.Common
         public IEnumerable<string> ScanReplays()
         {
             try {
-                return Directory.GetFiles(ProfilePath, "*.StormReplay", SearchOption.AllDirectories);
+                var files = Directory.GetFiles(ProfilePath, "*.StormReplay", SearchOption.AllDirectories);
+                _scanFailed = false;
+                return files;
             }
             catch (Exception ex) {
-                // an unreadable folder must not take the app down, the user can point us at another one
-                _log.Error(ex, $"Failed to scan replays in directory: {ProfilePath}");
+                // an unreadable folder must not take the app down, the user can point us at another one.
+                // Logged once, not at every rescan until it's back.
+                if (!_scanFailed) {
+                    _log.Error(ex, $"Failed to scan replays in directory: {ProfilePath}");
+                }
+                _scanFailed = true;
                 return new string[0];
             }
         }

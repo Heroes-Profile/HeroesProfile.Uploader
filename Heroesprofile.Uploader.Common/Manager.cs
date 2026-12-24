@@ -41,6 +41,20 @@ namespace Heroesprofile.Uploader.Common
         private ILiveMonitor _live_monitor;
         private ILiveProcessor _liveProcessor;
         private TimeSpan _waitTime = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// How often the replay folder is scanned for replays the watcher didn't report: it can drop events
+        /// under load, and never reports a file renamed into place (a sync tool, a restored backup).
+        /// </summary>
+        internal TimeSpan RescanInterval { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>A rescan leaves out files written more recently than this: the game may still be writing them.</summary>
+        internal TimeSpan RescanMinAge { get; set; } = TimeSpan.FromSeconds(30);
+
+        private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
+
+        // Held while adding to Files: the watcher and a rescan can find the same replay at the same time.
+        private readonly object _addLock = new object();
         public event PropertyChangedEventHandler PropertyChanged;
 
         // Signaled (set) = not paused. Starts signaled so a Manager that's never paused behaves
@@ -201,10 +215,6 @@ namespace Heroesprofile.Uploader.Common
             _monitor = monitor;
             _live_monitor = live_monitor;
 
-            var replays = ScanReplays();
-            Files.AddRange(replays);
-            replays.Where(x => x.UploadStatus == UploadStatus.None).Map(x => processingQueue.Add(x));
-
             _monitor.ReplayAdded += async (_, e) => {
                 await EnsureFileAvailable(e.Data);
 
@@ -223,22 +233,68 @@ namespace Heroesprofile.Uploader.Common
                     RestartLiveWatchers();
                 }
 
-                var replay = new ReplayFile(e.Data);
-                Files.Insert(0, replay);
-                processingQueue.Add(replay);
-
+                AddNewReplays(new[] { e.Data });
             };
 
             ReplayLocation.Changed += (_, __) => ReloadReplayFolder();
 
+            // Watching before scanning, so a game that ends during the scan isn't missed by both.
             _monitor.Start();
+            var replays = ScanReplays();
+            lock (_addLock) {
+                var listed = new HashSet<string>(Files.Select(x => x.Filename));
+                replays.RemoveAll(x => listed.Contains(x.Filename));
+                Files.AddRange(replays);
+            }
+            replays.Where(x => x.UploadStatus == UploadStatus.None).Map(x => processingQueue.Add(x));
             StartBattleLobbyWatcherEvent();
             StartStormSaveWatcherEvent();
 
             for (int i = 0; i < MaxThreads; i++) {
                 Task.Run(UploadLoop).Forget();
             }
+            Task.Run(RescanLoop).Forget();
         }
+
+        /// <summary>
+        /// Lists and queues the replays that aren't in the list yet, the newest at the top - only those that
+        /// are <paramref name="ready"/>, if given. Returns how many there were.
+        /// </summary>
+        private int AddNewReplays(IEnumerable<string> filenames, Func<string, bool> ready = null)
+        {
+            List<ReplayFile> added;
+            lock (_addLock) {
+                var listed = new HashSet<string>(Files.Select(x => x.Filename));
+                added = filenames.Where(x => listed.Add(x) && (ready == null || ready(x)))
+                    .Select(x => new ReplayFile(x)).OrderBy(x => x.Created).ToList();
+                added.Map(x => Files.Insert(0, x));
+            }
+            added.Map(x => processingQueue.Add(x));
+            return added.Count;
+        }
+
+        private async Task RescanLoop()
+        {
+            try {
+                while (true) {
+                    await Task.Delay(RescanInterval, _stopping.Token);
+                    try {
+                        var newest = DateTime.UtcNow - RescanMinAge;
+                        var count = AddNewReplays(_monitor.ScanReplays(), x => File.GetLastWriteTimeUtc(x) <= newest);
+                        if (count > 0) {
+                            _log.Info($"Found {count} new replays the folder watcher missed");
+                        }
+                    }
+                    catch (Exception ex) {
+                        _log.Error(ex, "Error rescanning replay folder");
+                    }
+                }
+            }
+            catch (OperationCanceledException) {
+                // Stopping
+            }
+        }
+
         private void StartBattleLobbyWatcherEvent()
         {
             if (WatchesLiveGames) {
@@ -370,6 +426,7 @@ namespace Heroesprofile.Uploader.Common
 
         public void Stop()
         {
+            _stopping.Cancel();
             _monitor.Stop();
             processingQueue.CompleteAdding();
         }
@@ -428,22 +485,10 @@ namespace Heroesprofile.Uploader.Common
             // scanning can take a while on a big folder, keep it off the caller's (ui) thread
             Task.Run(() => {
                 try {
-                    var comparer = new ReplayFile.ReplayFileComparer();
-                    var known = new HashSet<ReplayFile>(Snapshot(), comparer);
-                    var found = _monitor.ScanReplays()
-                        .Select(x => new ReplayFile(x))
-                        .Where(x => !known.Contains(x))
-                        .OrderBy(x => x.Created)
-                        .ToList();
-
-                    if (!found.Any()) {
-                        return;
+                    var count = AddNewReplays(_monitor.ScanReplays());
+                    if (count > 0) {
+                        _log.Info($"Found {count} new replays in {ReplayLocation.Current}");
                     }
-
-                    _log.Info($"Found {found.Count} new replays in {ReplayLocation.Current}");
-                    // insert oldest first so the newest ends up at the top of the list
-                    found.Map(x => Files.Insert(0, x));
-                    found.Where(x => x.UploadStatus == UploadStatus.None).Map(x => processingQueue.Add(x));
                 }
                 catch (Exception ex) {
                     _log.Error(ex, "Error rescanning replay folder");

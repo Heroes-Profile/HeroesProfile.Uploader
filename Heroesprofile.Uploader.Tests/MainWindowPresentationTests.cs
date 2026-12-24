@@ -30,6 +30,7 @@ public class MainWindowPresentationTests
     [InlineData(UploadStatus.PtrRegion, "neutral")]
     [InlineData(UploadStatus.TooOld, "neutral")]
     [InlineData(UploadStatus.Brawl, "neutral")]
+    [InlineData(UploadStatus.Rejected, "neutral")]
     [InlineData(UploadStatus.None, "failed")]
     [InlineData(UploadStatus.UploadError, "failed")]
     [InlineData(UploadStatus.Incomplete, "failed")]
@@ -69,7 +70,7 @@ public class MainWindowPresentationTests
     public void Count_lines_use_the_WPF_order_and_wording()
     {
         Assert.Equal(
-            new[] { "Not processed", "Success", "Upload error", "Duplicate", "Ai detected", "Custom game", "Ptr region", "Too old", "Incomplete", "Brawl" },
+            new[] { "Not processed", "Success", "Upload error", "Duplicate", "Ai detected", "Custom game", "Ptr region", "Too old", "Incomplete", "Brawl", "Rejected" },
             StatusCountViewModel.Lines.Select(l => l.Label));
     }
 

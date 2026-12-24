@@ -147,7 +147,7 @@
   <!--
     Status colours (gui:StatusClass): .badge = a row's status pill background, .dot = its dot and the
     stat chips' dots, .statusFg = the pill's text. Brawl takes PR #53's "too old" grey; statuses without a
-    colour of their own (not processed, custom game, too old) stay neutral.
+    colour of their own (not processed, custom game, too old, rejected) stay neutral.
   -->
   <Style Selector="Border.badge">
     <Setter Property="Background" Value="{DynamicResource AppRowAltBrush}" />

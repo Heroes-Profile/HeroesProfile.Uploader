@@ -101,6 +101,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             UploadStatus.TooOld => T("Too old"),
             UploadStatus.CustomGame => T("Custom game"),
             UploadStatus.Brawl => T("Brawl"),
+            UploadStatus.Rejected => T("Rejected"),
             _ => T("Queued"),
         };
 
@@ -121,6 +122,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             UploadStatus.Incomplete => T("Incomplete"),
             UploadStatus.TooOld => T("Too old"),
             UploadStatus.Brawl => T("Brawl"),
+            UploadStatus.Rejected => T("Rejected"),
             _ => "",
         };
 
@@ -129,7 +131,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool IsSuccess => UploadStatus == UploadStatus.Success;
         public bool IsInProgress => UploadStatus == UploadStatus.InProgress;
         public bool IsNeutral => UploadStatus is UploadStatus.Duplicate or UploadStatus.AiDetected or UploadStatus.CustomGame
-            or UploadStatus.PtrRegion or UploadStatus.TooOld or UploadStatus.Brawl;
+            or UploadStatus.PtrRegion or UploadStatus.TooOld or UploadStatus.Brawl or UploadStatus.Rejected;
         public bool IsFailed => !IsSuccess && !IsInProgress && !IsNeutral;
 
         /// <summary>Called by <see cref="ReplayListBridge"/> when the wrapped file's status or Deleted flag changes.</summary>

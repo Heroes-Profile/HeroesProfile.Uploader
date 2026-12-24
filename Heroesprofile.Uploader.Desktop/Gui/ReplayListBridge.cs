@@ -26,7 +26,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         private static readonly HashSet<UploadStatus> TerminalStatuses = new HashSet<UploadStatus> {
             UploadStatus.Success, UploadStatus.Duplicate, UploadStatus.UploadError, UploadStatus.AiDetected,
             UploadStatus.CustomGame, UploadStatus.PtrRegion, UploadStatus.Incomplete, UploadStatus.TooOld,
-            UploadStatus.Brawl,
+            UploadStatus.Brawl, UploadStatus.Rejected,
         };
 
         public ObservableCollection<ReplayRowViewModel> Rows { get; } = new ObservableCollection<ReplayRowViewModel>();

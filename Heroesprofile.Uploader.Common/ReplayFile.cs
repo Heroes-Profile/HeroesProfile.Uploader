@@ -68,6 +68,9 @@ namespace Heroesprofile.Uploader.Common
             }
         }
 
+        /// <summary>Failed uploads since the app started - how long Manager waits before the next automatic retry.</summary>
+        internal int FailedAttempts { get; set; }
+
         public ReplayFile() { } // Required for serialization
 
         public ReplayFile(string filename)

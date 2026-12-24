@@ -78,6 +78,69 @@ public class ManagerTests
         Assert.Equal(Manager.IdleStatus, manager.Status);
     }
 
+    /// <summary>Fails the first uploads, as with no connection, then works.</summary>
+    private sealed class FlakyUploader(int failures) : IUploader
+    {
+        public int Uploads;
+
+        public Task CheckDuplicate(IEnumerable<ReplayFile> replays) => Task.CompletedTask;
+
+        public Task Upload(Replay replay_results, ReplayFile file, bool PostMatchPage)
+        {
+            file.UploadStatus = Interlocked.Increment(ref Uploads) <= failures ? UploadStatus.UploadError : UploadStatus.Success;
+            return Task.CompletedTask;
+        }
+
+        public Task<UploadStatus> Upload(Replay replay_results, string fingerprint, string file, bool PostMatchPage) =>
+            throw new NotSupportedException();
+    }
+
+    private static Manager StartWithRetries(ReplayFile file, IUploader uploader, int retries)
+    {
+        var manager = new Manager(new Storage(file)) {
+            RetryDelays = Enumerable.Repeat(TimeSpan.FromMilliseconds(20), retries).ToArray(),
+        };
+        var monitor = new NoMonitor();
+        manager.Start(monitor, monitor, new EligibleAnalyzer(), uploader, null!);
+        return manager;
+    }
+
+    [Fact]
+    public async Task A_failed_upload_is_retried_by_itself()
+    {
+        var file = new ReplayFile("a.StormReplay");
+        var uploader = new FlakyUploader(failures: 2);
+        var manager = StartWithRetries(file, uploader, retries: 5);
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (file.UploadStatus != UploadStatus.Success && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        manager.Stop();
+
+        Assert.Equal(UploadStatus.Success, file.UploadStatus);
+        Assert.Equal(3, uploader.Uploads);
+    }
+
+    [Fact]
+    public async Task Automatic_retries_stop_after_the_last_delay()
+    {
+        var file = new ReplayFile("a.StormReplay");
+        var uploader = new FlakyUploader(failures: int.MaxValue);
+        var manager = StartWithRetries(file, uploader, retries: 2);
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (uploader.Uploads < 3 && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        manager.Stop();
+
+        // The upload and its two retries, then it stays failed for Retry failed or the next start.
+        Assert.Equal(3, uploader.Uploads);
+        Assert.Equal(UploadStatus.UploadError, file.UploadStatus);
+    }
+
     [Fact]
     public void Retry_failed_requeues_only_the_failed_uploads()
     {

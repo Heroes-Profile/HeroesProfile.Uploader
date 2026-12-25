@@ -77,6 +77,9 @@ First set up the prefix, either by running the desktop app once, or by creating
 
 (Config files from older versions that say `"prefix"` still work.)
 
+The service uses the same settings as the desktop app, including the match pages, the webhook and the
+Twitch extension.
+
 The service uses the plain program rather than the AppImage. Download
 `HeroesProfileUploader-linux-x64.tar.gz` from the same release, unpack it, install the program to
 `~/.local/bin`, and enable the service:

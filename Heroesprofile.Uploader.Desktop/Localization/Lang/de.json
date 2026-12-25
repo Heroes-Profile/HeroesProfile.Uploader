@@ -78,6 +78,7 @@
     "Read ranks from the loading screen": "Ränge vom Ladebildschirm auslesen",
     "Reads each player's Storm League rank from the game's loading screen and sends it to Heroes Profile with the game's replay, so matches show real ranks. Only the game window is captured, only during the loading screen.": "Liest den Sturmliga-Rang jedes Spielers vom Ladebildschirm des Spiels aus und sendet ihn mit der Wiederholung des Spiels an Heroes Profile, damit Spiele echte Ränge zeigen. Nur das Spielfenster wird aufgenommen, nur während des Ladebildschirms.",
     "Reads the game's window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages.": "Liest das Spielfenster unter Wine oder Proton (X11 oder XWayland). Spielernamen werden mit dem mitgelieferten Tesseract gelesen (englische Buchstaben). Für Namen in anderen Alphabeten installiere tesseract-ocr sowie tesseract-ocr-kor, -rus usw.; die App liest für ihre zusätzlichen Sprachen dann auch damit.",
+    "Rejected": "Abgelehnt",
     "Replay folder": "Wiederholungsordner",
     "Replay folder not found": "Wiederholungsordner nicht gefunden",
     "Replay folder, webhook and theme": "Wiederholungsordner, Webhook und Farbschema",

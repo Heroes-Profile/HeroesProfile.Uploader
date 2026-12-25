@@ -78,6 +78,7 @@
     "Read ranks from the loading screen": "Lire les rangs sur l'écran de chargement",
     "Reads each player's Storm League rank from the game's loading screen and sends it to Heroes Profile with the game's replay, so matches show real ranks. Only the game window is captured, only during the loading screen.": "Lit le rang en Ligue Tempête de chaque joueur sur l'écran de chargement et l'envoie à Heroes Profile avec la rediffusion de la partie, pour que les parties affichent les vrais rangs. Seule la fenêtre du jeu est capturée, uniquement pendant l'écran de chargement.",
     "Reads the game's window under Wine or Proton (X11 or XWayland). Player names are read with the Tesseract that comes with the app (English letters). For names in other alphabets, install tesseract-ocr plus tesseract-ocr-kor, -rus and so on; the app reads with that one too, for its extra languages.": "Lit la fenêtre du jeu sous Wine ou Proton (X11 ou XWayland). Les noms des joueurs sont lus avec le Tesseract fourni avec l'application (lettres anglaises). Pour les noms dans d'autres alphabets, installez tesseract-ocr ainsi que tesseract-ocr-kor, -rus, etc. ; l'application l'utilise aussi, pour ses langues supplémentaires.",
+    "Rejected": "Refusé",
     "Replay folder": "Dossier des rediffusions",
     "Replay folder not found": "Dossier des rediffusions introuvable",
     "Replay folder, webhook and theme": "Dossier des rediffusions, webhook et thème",

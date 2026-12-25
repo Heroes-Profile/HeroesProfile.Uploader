@@ -122,17 +122,26 @@ namespace Heroesprofile.Uploader.Common
         /// </summary>
         public void StartBattleLobby()
         {
-            if (_battlelobby_watcher == null) {
-                // Directory.CreateDirectory(BattleLobbyTempPath);
-                _battlelobby_watcher = new FileSystemWatcher() {
-                    Path = BattleLobbyTempPath,
-                    Filter = "*.battlelobby",
-                    IncludeSubdirectories = true
-                };
-                _battlelobby_watcher.Changed -= OnBattleLobbyAdded;
-                _battlelobby_watcher.Changed += OnBattleLobbyAdded;
+            try {
+                if (_battlelobby_watcher == null) {
+                    // Directory.CreateDirectory(BattleLobbyTempPath);
+                    _battlelobby_watcher = new FileSystemWatcher() {
+                        Path = BattleLobbyTempPath,
+                        Filter = "*.battlelobby",
+                        IncludeSubdirectories = true
+                    };
+                    _battlelobby_watcher.Changed -= OnBattleLobbyAdded;
+                    _battlelobby_watcher.Changed += OnBattleLobbyAdded;
+                }
+                _battlelobby_watcher.EnableRaisingEvents = true;
             }
-            _battlelobby_watcher.EnableRaisingEvents = true;
+            catch (Exception ex) {
+                // The folder is gone (a recreated Wine prefix, say). Thrown from here it would take the app down
+                // when the live watchers restart after a game, before that game's replay is even queued.
+                _log.Error(ex, $"Failed to watch for battle lobbies: {BattleLobbyTempPath}");
+                _battlelobby_watcher = null;
+                return;
+            }
 
             _log.Debug($"Started watching for new battlelobby");
         }

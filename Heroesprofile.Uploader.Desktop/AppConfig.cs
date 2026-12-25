@@ -218,6 +218,53 @@ namespace Heroesprofile.Uploader.Desktop
         /// </summary>
         public bool ShowCaptureOutline { get; set; }
 
+        /// <summary>"Show the in-game overlay" - opt-in, Ranks build only (it captures the game window, as rank reading does).</summary>
+        public bool ShowOverlay { get; set; }
+
+        /// <summary>"Hide the overlay when the match starts"; off, it stays up into the match until dismissed.</summary>
+        public bool HideOverlayInMatch { get; set; }
+
+        /// <summary>
+        /// "Docked" (a small window beside the game, any OS) or "Over" (a see-through window over the game, its panel
+        /// in it and clicks passing through everywhere else; falls back to docked where that can't be done).
+        /// </summary>
+        public string OverlayStyle { get; set; } = "Docked";
+
+        /// <summary>
+        /// The overlay's Battle.net sign-in token (uploader/overlay/token), in plain text in memory only; stored like
+        /// <see cref="TwitchUploaderKey"/>. Null when signed out.
+        /// </summary>
+        [JsonIgnore]
+        public string OverlayToken { get; set; }
+
+        [JsonProperty(nameof(OverlayToken))]
+        private string StoredOverlayToken
+        {
+            get => Platforms.Current.ProtectSecret(OverlayToken);
+            set => OverlayToken = Platforms.Current.UnprotectSecret(value);
+        }
+
+        /// <summary>Debug builds: a versus A.I. game's lobby is your latest real game's ten players (OverlayTesting).</summary>
+        public bool OverlayTestPlayers { get; set; }
+
+        /// <summary>Debug builds: with Versus A.I. picked, your latest Storm League draft plays back on the overlay.</summary>
+        public bool OverlayTestDraft { get; set; }
+
+        /// <summary>Who's signed in, for Settings' "Signed in as ..." and finding their slot in the draft.</summary>
+        public string OverlayBattleTag { get; set; }
+
+        /// <summary>Over the game: where its panel was last put, as a fraction of the room in the game window (0-1 across, 0-1 down).</summary>
+        public double OverlayPanelX { get; set; } = 1;
+        public double OverlayPanelY { get; set; } = 0.35;
+
+        /// <summary>
+        /// Docked: where the panel's top left corner was last put, in game window widths and heights from the game's own top
+        /// left - so 1 is just past its right edge. Beside the game by default: a window over the game makes Windows
+        /// compose every frame of it, which adds mouse lag. Kept on screen, so where there's no room beside it, it's over it.
+        /// </summary>
+        public double OverlayDockX { get; set; } = 1.005;
+        public double OverlayDockY { get; set; } = 0.25;
+
         public static string ConfigPath => Path.Combine(Platforms.Current.ConfigDir, "config.json");
         public static string DataDir => Platforms.Current.DataDir;
 

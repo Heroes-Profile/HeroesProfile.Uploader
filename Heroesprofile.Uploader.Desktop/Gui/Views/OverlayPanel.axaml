@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.ViewModels"
+             xmlns:gui="clr-namespace:Heroesprofile.Uploader.Desktop.Gui"
+             x:Class="Heroesprofile.Uploader.Desktop.Gui.Views.OverlayPanel"
+             x:DataType="vm:OverlayViewModel"
+             Width="340">
+  <!--
+    The in-game overlay's panel, the same docked beside the game or over it (Gui/OverlayHost). The header is the
+    drag handle; the tabs follow the game's stage (OverlayViewModel). Theme 2's colours and button styles.
+  -->
+  <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+    <Grid RowDefinitions="Auto,Auto,*">
+
+      <Border x:Name="Header" Grid.Row="0" Background="{DynamicResource AppBackgroundElevatedBrush}" Padding="10,6" Cursor="SizeAll">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <Image Source="/Gui/Assets/icons/64.png" Width="18" Height="18" VerticalAlignment="Center"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" FontSize="12" FontWeight="Medium"
+                     Text="{Binding StepLabel}" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="2" Classes="icon-btn" Command="{Binding ToggleMinimizedCommand}"
+                  ToolTip.Tip="{gui:T 'Minimize or expand'}" AutomationProperties.Name="{gui:T 'Minimize or expand'}">
+            <Path Width="10" Height="10" Stretch="Uniform" Fill="{DynamicResource AppTextSecondaryBrush}" Data="M19,13H5V11H19V13Z" />
+          </Button>
+          <Button Grid.Column="3" Classes="icon-btn" Command="{Binding HideCommand}"
+                  ToolTip.Tip="{gui:T 'Hide the overlay'}" AutomationProperties.Name="{gui:T 'Hide the overlay'}">
+            <Path Width="10" Height="10" Stretch="Uniform" Fill="{DynamicResource AppTextSecondaryBrush}"
+                  Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- The stage's tabs, as the main window's size picker draws its choices -->
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2" Margin="8,6" IsVisible="{Binding !Minimized}">
+        <Button Classes="scale-btn" Classes.active="{Binding OnMain}" IsVisible="{Binding InDraft}"
+                Content="{gui:T 'Draft'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Main}" />
+        <Button Classes="scale-btn" Classes.active="{Binding OnDrafter}" IsVisible="{Binding InDraft}"
+                Content="{gui:T 'Drafter'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Drafter}" />
+        <Button Classes="scale-btn" Classes.active="{Binding OnScouting}" IsVisible="{Binding InScouting}"
+                Content="{gui:T 'Scouting'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Scouting}" />
+        <Button Classes="scale-btn" Classes.active="{Binding OnPostMatch}" IsVisible="{Binding InPostMatch}"
+                Content="{gui:T 'Result'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.PostMatch}" />
+      </StackPanel>
+
+      <!-- A set size, so the panel is there to see before anything's been read -->
+      <Panel Grid.Row="2" Margin="10,0,10,10" Height="420" IsVisible="{Binding !Minimized}">
+
+        <!-- Draft: the step's best five, what was read, and you -->
+        <!-- Before the draft: what's coming, and your top heroes -->
+        <StackPanel Spacing="8">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="OnMain" />
+              <Binding Path="WaitingForDraft" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <TextBlock Classes="heading" Text="{Binding IdleTitle}" FontSize="12" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="11" Text="{Binding IdleText}" />
+          <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="heading" Text="{Binding TopHeroesTitle}" FontSize="11" />
+              <TextBlock Classes="hint" Text="{Binding TopHeroesNote}" TextWrapping="Wrap" FontSize="11"
+                         IsVisible="{Binding TopHeroesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="hint" IsVisible="{Binding !SignedIn}" TextWrapping="Wrap" FontSize="11"
+                         Text="{gui:T 'Sign in with Battle.net in Settings to see your best heroes and builds here.'}" />
+              <ItemsControl ItemsSource="{Binding YourTopHeroes}" IsVisible="{Binding SignedIn}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                      <TextBlock Text="{Binding Hero}" FontSize="12" />
+                      <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="OnMain" />
+              <Binding Path="!WaitingForDraft" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <TextBlock Classes="heading" Text="{gui:T 'Suggested'}" FontSize="11" />
+          <ItemsControl ItemsSource="{Binding TopSuggestions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                  <TextBlock Text="{Binding Hero}" FontSize="12" />
+                  <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="hint" Text="{Binding ReadSoFar}" TextWrapping="Wrap" FontSize="10" />
+          <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="heading" Text="{gui:T 'You on this map'}" FontSize="11" />
+              <TextBlock Classes="hint" IsVisible="{Binding !SignedIn}" TextWrapping="Wrap" FontSize="11"
+                         Text="{gui:T 'Sign in with Battle.net in Settings to see your best heroes and builds here.'}" />
+              <ItemsControl ItemsSource="{Binding YourHeroes}" IsVisible="{Binding SignedIn}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                      <TextBlock Text="{Binding Hero}" FontSize="12" />
+                      <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding TalentBuilds}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                    <StackPanel Margin="0,2">
+                      <TextBlock Text="{Binding Hero}" FontSize="12" />
+                      <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="{DynamicResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Draft: the whole board, as the Drafter page lists it -->
+        <ScrollViewer IsVisible="{Binding OnDrafter}" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding AllSuggestions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                  <TextBlock Text="{Binding Hero}" FontSize="12" />
+                  <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Loading screen on: the ten players, as the pre-match page shows them -->
+        <ScrollViewer IsVisible="{Binding OnScouting}" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Players}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:OverlayViewModel+PlayerRow">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,3">
+                  <TextBlock Text="{Binding Player}" FontSize="12" FontWeight="Medium" />
+                  <TextBlock Grid.Column="1" Text="{Binding Rank}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                  <TextBlock Grid.Row="1" Text="{Binding Hero}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Form}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <!-- After the match: a short version of the match page -->
+        <ItemsControl IsVisible="{Binding OnPostMatch}" ItemsSource="{Binding Result}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                <TextBlock Text="{Binding Hero}" FontSize="12" />
+                <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock VerticalAlignment="Bottom" Classes="hint" Text="{Binding Status}" FontSize="10" />
+      </Panel>
+    </Grid>
+  </Border>
+</UserControl>

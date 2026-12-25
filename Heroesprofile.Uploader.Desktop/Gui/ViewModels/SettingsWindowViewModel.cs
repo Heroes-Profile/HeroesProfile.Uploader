@@ -83,6 +83,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             allowPreReleases = config.AllowPreReleases;
             readRanks = RankReading.IsAvailable && config.ReadRanks;
             showCaptureOutline = config.ShowCaptureOutline;
+            showOverlay = RankReading.IsAvailable && config.ShowOverlay;
+            hideOverlayInMatch = config.HideOverlayInMatch;
+            overlayTestPlayers = config.OverlayTestPlayers;
+            overlayTestDraft = config.OverlayTestDraft;
+            overlayOverGame = string.Equals(config.OverlayStyle, "Over", StringComparison.OrdinalIgnoreCase);
+            signedInAs = config.OverlayToken == null ? null : config.OverlayBattleTag;
             showPreReleases = config.AllowPreReleases;
             twitchUploaderKey = config.TwitchUploaderKey ?? "";
             webhookUrl = config.WebhookUrl ?? "";
@@ -210,7 +216,6 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public static string RankReadingConsent =>
             T("While a game's loading screen is showing, the uploader will capture the Heroes of the Storm window and read each player's rank from it. It only looks at the game window, only during the loading screen, and never reads or changes the game itself.") + "\n\n" +
             T("After the game, the players' ranks are sent to Heroes Profile with that game's replay.") + "\n\n" +
-            T("While rank reading is in beta, the part of the loading screen showing the ten player cards is also uploaded to Heroes Profile, to help build and test it.") + "\n\n" +
             T("Turn on rank reading?");
 
         [ObservableProperty]
@@ -223,6 +228,77 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         private bool showCaptureOutline;
 
         partial void OnShowCaptureOutlineChanged(bool value) => _main.ApplyShowCaptureOutline(value);
+
+        // The in-game overlay - Ranks build only, like rank reading
+
+        public static string OverlayConsent =>
+            T("While Heroes of the Storm is running, the uploader will capture its window to read the draft (the map, picks and bans) and show suggestions and scouting over or beside the game. It only looks at the game window and never reads or changes the game itself.") + "\n\n" +
+            T("While the draft reader is being built, the parts of the draft screen it reads are also uploaded to Heroes Profile with each Storm League game's replay, to help build and test it.") + "\n\n" +
+            T("Show the in-game overlay?");
+
+        [ObservableProperty]
+        private bool showOverlay;
+
+        partial void OnShowOverlayChanged(bool value) => _main.ApplyShowOverlay(value);
+
+        /// <summary>Debug builds only: overlay testing in versus A.I. games (Gui/OverlayTesting).</summary>
+#if DEBUG
+        public bool IsDebugBuild => RankReading.IsAvailable;
+#else
+        public bool IsDebugBuild => false;
+#endif
+
+        [ObservableProperty]
+        private bool overlayTestPlayers;
+
+        partial void OnOverlayTestPlayersChanged(bool value) => _main.Config.OverlayTestPlayers = value;
+
+        [ObservableProperty]
+        private bool overlayTestDraft;
+
+        partial void OnOverlayTestDraftChanged(bool value) => _main.Config.OverlayTestDraft = value;
+
+        [ObservableProperty]
+        private bool hideOverlayInMatch;
+
+        partial void OnHideOverlayInMatchChanged(bool value) => _main.Config.HideOverlayInMatch = value;
+
+        /// <summary>Over the game (clicks pass through around the panel) rather than docked beside it.</summary>
+        [ObservableProperty]
+        private bool overlayOverGame;
+
+        partial void OnOverlayOverGameChanged(bool value) => _main.ApplyOverlayStyle(value ? "Over" : "Docked");
+
+        /// <summary>The Battle.net account the overlay's "you" parts are for; null signed out.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsSignedIn), nameof(SignedInText))]
+        private string signedInAs;
+
+        public bool IsSignedIn => SignedInAs != null;
+
+        public string SignedInText => SignedInAs == null ? "" : string.Format(T("Signed in as {0}"), SignedInAs);
+
+        [ObservableProperty]
+        private bool signingIn;
+
+        [RelayCommand]
+        private async Task SignIn()
+        {
+            SigningIn = true;
+            try {
+                SignedInAs = await _main.SignInAsync();
+            }
+            finally {
+                SigningIn = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task SignOut()
+        {
+            await _main.SignOutAsync();
+            SignedInAs = null;
+        }
 
         /// <summary>WPF keeps "Allow beta updates" hidden unless it's already on, or Ctrl+Z is pressed.</summary>
         [ObservableProperty]

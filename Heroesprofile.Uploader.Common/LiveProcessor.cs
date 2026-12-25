@@ -70,6 +70,12 @@ namespace Heroesprofile.Uploader.Common
         /// </summary>
         public Action<Replay> LobbyParsed { get; set; }
 
+        /// <summary>
+        /// The in-game overlay's scouting: told the pre-match id once the lobby is sent. Set, the lobby is sent even with the
+        /// pre-match page off; the page itself still only opens when <see cref="PreMatchPage"/> is on.
+        /// </summary>
+        public Action<int> PrematchPosted { get; set; }
+
         public LiveProcessor(bool PreMatchPage, TwitchLiveSession twitch = null)
         {
             this.PreMatchPage = PreMatchPage;
@@ -78,7 +84,7 @@ namespace Heroesprofile.Uploader.Common
 
         public async Task StartProcessing(string battleLobbyPath)
         {
-            if (!PreMatchPage && !Twitch.Enabled && LobbyParsed == null) {
+            if (!PreMatchPage && !Twitch.Enabled && LobbyParsed == null && PrematchPosted == null) {
                 return;
             }
 
@@ -106,13 +112,16 @@ namespace Heroesprofile.Uploader.Common
                     _log.Error(ex, "Lobby reader failed");
                 }
             }
+            // Counted again: a debug build's overlay can fill a versus A.I. lobby with test players
+            playerCount = replayData?.Players?.Count(x => x != null) ?? 0;
 
             // AI players have no battletag, so they're never found in the lobby: every PvP mode has 10
             // players, while versus AI, Practice and custom games with AI have fewer. No pre-match
             // page for those (the replay is skipped as AI-detected after the game too).
-            if (PreMatchPage && playerCount < 10) {
+            var sendPrematch = PreMatchPage || PrematchPosted != null;
+            if (sendPrematch && playerCount < 10) {
                 _log.Info($"Only {playerCount} players in the battlelobby (AI or custom game), not opening the prematch page");
-            } else if (PreMatchPage) {
+            } else if (sendPrematch) {
                 await runPreMatch(replayData);
             }
 
@@ -154,6 +163,17 @@ namespace Heroesprofile.Uploader.Common
 
                 _prematchID = value;
                 var pageUrl = $"{heresprofile}{preMatchURI}{value}";
+                if (PrematchPosted != null) {
+                    try {
+                        PrematchPosted(value);
+                    }
+                    catch (Exception ex) {
+                        _log.Error(ex, "Prematch reader failed");
+                    }
+                }
+                if (!PreMatchPage) {
+                    return;
+                }
                 _log.Debug($"Opening prematch page {pageUrl}");
                 try {
                     // UseShellExecute is needed to open a URL rather than try to execute it as a file -

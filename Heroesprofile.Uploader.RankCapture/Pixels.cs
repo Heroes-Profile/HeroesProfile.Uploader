@@ -163,6 +163,37 @@ namespace Heroesprofile.Uploader.RankCapture
         /// <summary>Square-pixel <see cref="Sample(double, double, double, double, int, int)"/>.</summary>
         public Pixels Sample(double x0, double y0, double unit, int width, int height) => Sample(x0, y0, unit, unit, width, height);
 
+        /// <summary>
+        /// A <paramref name="width"/> x <paramref name="height"/> image of the source turned by
+        /// <paramref name="degrees"/> (clockwise, as the draft's slanted labels are) about (<paramref name="cx"/>,
+        /// <paramref name="cy"/>), which lands in its middle; each output pixel is <paramref name="unit"/> source
+        /// pixels across, read between the nearest four. Anything past the edge repeats the edge pixel.
+        /// </summary>
+        public Pixels SampleRotated(double cx, double cy, double degrees, double unit, int width, int height)
+        {
+            var cos = Math.Cos(degrees * Math.PI / 180);
+            var sin = Math.Sin(degrees * Math.PI / 180);
+            var result = new Pixels(width, height);
+            for (var j = 0; j < height; j++) {
+                for (var i = 0; i < width; i++) {
+                    var u = (i + 0.5 - width / 2.0) * unit;
+                    var v = (j + 0.5 - height / 2.0) * unit;
+                    var x = Math.Clamp(cx + u * cos - v * sin - 0.5, 0, Width - 1);
+                    var y = Math.Clamp(cy + u * sin + v * cos - 0.5, 0, Height - 1);
+                    int x0 = (int)x, y0 = (int)y;
+                    int x1 = Math.Min(x0 + 1, Width - 1), y1 = Math.Min(y0 + 1, Height - 1);
+                    float fx = (float)(x - x0), fy = (float)(y - y0);
+                    var o = (j * width + i) * 3;
+                    for (var c = 0; c < 3; c++) {
+                        var top = Rgb[(y0 * Width + x0) * 3 + c] * (1 - fx) + Rgb[(y0 * Width + x1) * 3 + c] * fx;
+                        var bottom = Rgb[(y1 * Width + x0) * 3 + c] * (1 - fx) + Rgb[(y1 * Width + x1) * 3 + c] * fx;
+                        result.Rgb[o + c] = top * (1 - fy) + bottom * fy;
+                    }
+                }
+            }
+            return result;
+        }
+
         private static (int[] Index, float[] Weight)[] Weights(int count, double start, double unit, int size)
         {
             int Clamp(int i) => Math.Clamp(i, 0, size - 1);

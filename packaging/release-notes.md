@@ -29,13 +29,13 @@ Windows betas don't keep these copies.
 | Your computer | Download | Or, without installing |
 |---|---|---|
 | **Windows** | `Heroesprofile.Uploader-win-Setup.exe` | `Heroesprofile.Uploader-win-Portable.zip` |
-| **Windows, with rank reading** (beta, opt-in) | `Heroesprofile.Uploader-win-ranks-Setup.exe` | `Heroesprofile.Uploader-win-ranks-Portable.zip` |
+| **Windows, with rank reading** (opt-in) | `Heroesprofile.Uploader-win-ranks-Setup.exe` | `Heroesprofile.Uploader-win-ranks-Portable.zip` |
 | **Mac with Apple Silicon** (M1 and later) | `Heroesprofile.Uploader-osx-arm64-Setup.pkg` | `Heroesprofile.Uploader-osx-arm64-Portable.zip` |
-| **Mac with Apple Silicon, with rank reading** (beta, opt-in) | the `.pkg` with `osx-arm64-ranks` in its name | the `-Portable.zip` with `osx-arm64-ranks` in its name |
+| **Mac with Apple Silicon, with rank reading** (opt-in) | the `.pkg` with `osx-arm64-ranks` in its name | the `-Portable.zip` with `osx-arm64-ranks` in its name |
 | **Mac with Intel** | `Heroesprofile.Uploader-osx-x64-Setup.pkg` | `Heroesprofile.Uploader-osx-x64-Portable.zip` |
-| **Mac with Intel, with rank reading** (beta, opt-in) | the `.pkg` with `osx-x64-ranks` in its name | the `-Portable.zip` with `osx-x64-ranks` in its name |
+| **Mac with Intel, with rank reading** (opt-in) | the `.pkg` with `osx-x64-ranks` in its name | the `-Portable.zip` with `osx-x64-ranks` in its name |
 | **Linux** (desktop) | `Heroesprofile.Uploader.AppImage` | |
-| **Linux, with rank reading** (beta, opt-in) | the `.AppImage` with `linux-ranks` in its name | |
+| **Linux, with rank reading** (opt-in) | the `.AppImage` with `linux-ranks` in its name | |
 | **Linux** (plain program, or headless / systemd) | `HeroesProfileUploader-linux-x64.tar.gz` | |
 
 Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" is Apple Silicon,

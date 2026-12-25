@@ -16,7 +16,7 @@ namespace Heroesprofile.Uploader.RankCapture
     /// lobby file (the loading screen appears) → capture the game window for its first 15 seconds (in
     /// memory) → first storm save (~80 s into the match; it carries the game mode) → Storm League: read the
     /// ten cards (<see cref="PlayerRanks.ReadCardsAsync"/>), keep what was read until the game's replay is up
-    /// (<see cref="PendingRanks"/>), and send a few frames as samples (beta); any other mode: drop it all →
+    /// (<see cref="PendingRanks"/>); any other mode: drop it all →
     /// the finished replay uploaded (or found already there) → match the cards to its players and send their
     /// ranks with its id (<see cref="RankUploader"/>). The lobby file and storm saves only start and steer
     /// this: who played comes from the finished replay.
@@ -99,7 +99,6 @@ namespace Heroesprofile.Uploader.RankCapture
                 if (CaptureDump.Enabled) {
                     CaptureDump.Save(mode, frames, reading);
                 }
-                await SampleUploader.UploadAsync(game, frames, save, reading, stopped);
             });
         }
 

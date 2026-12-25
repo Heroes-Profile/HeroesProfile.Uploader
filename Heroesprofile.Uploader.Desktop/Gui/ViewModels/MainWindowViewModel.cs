@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Heroesprofile.Uploader.Common;
 using Heroesprofile.Uploader.Desktop.Migration;
+using Heroesprofile.Uploader.Desktop.Gui;
 using Heroesprofile.Uploader.Desktop.Localization;
 using Heroesprofile.Uploader.Desktop.Platform;
 using Heroesprofile.Uploader.Desktop.Updates;
@@ -13,6 +14,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using static Heroesprofile.Uploader.Common.Loc;
 
@@ -298,6 +300,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             // Common.Uploader, spelled out - see RunCommand for why the plain name resolves wrong here.
             RankReading.SetShowOutline(Config.ShowCaptureOutline);
             RankReading.Apply(Manager, Config.ReadRanks);
+            RankReading.ApplyOverlay(Manager, Config, Config.ShowOverlay);
             Manager.Start(SettledMonitor.ForPlatform(Platform), new LiveMonitor(), new Analyzer(), new Common.Uploader(), new LiveProcessor(Manager.PreMatchPage, Manager.Twitch));
 
             RefreshStatus();
@@ -478,6 +481,69 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             Config.ReadRanks = on;
             RankReading.Apply(Manager, on);
             _log.Info($"Rank reading {(on ? "on" : "off")}");
+        }
+
+        /// <summary>The header's overlay button: only the Ranks build has the overlay.</summary>
+        public bool SupportsOverlay => RankReading.IsAvailable;
+
+        /// <summary>Shows the overlay again after its × (or hides it), as Ctrl+Shift+O and the tray menu do.</summary>
+        [RelayCommand]
+        private void ToggleOverlay() => RankReading.ToggleOverlay(Config);
+
+        /// <summary>Settings' "Show the in-game overlay" (Ranks build only) - takes effect straight away.</summary>
+        public void ApplyShowOverlay(bool on)
+        {
+            Config.ShowOverlay = on;
+            RankReading.ApplyOverlay(Manager, Config, on);
+            _log.Info($"In-game overlay {(on ? "on" : "off")}");
+        }
+
+        /// <summary>Settings' overlay style: docked beside the game, or over it.</summary>
+        public void ApplyOverlayStyle(string style)
+        {
+            Config.OverlayStyle = style;
+            if (Config.ShowOverlay) {
+                RankReading.ApplyOverlay(Manager, Config, false);
+                RankReading.ApplyOverlay(Manager, Config, true);
+            }
+        }
+
+        /// <summary>The overlay's Battle.net sign-in; the signed-in BattleTag, or null when it didn't happen.</summary>
+        public async Task<string> SignInAsync()
+        {
+            var result = await BattlenetSignIn.RunAsync(new OverlayApi(() => null), CancellationToken.None);
+            if (result is not var (token, battleTag)) {
+                return Config.OverlayToken == null ? null : Config.OverlayBattleTag;
+            }
+            Config.OverlayToken = token;
+            Config.OverlayBattleTag = battleTag;
+            SaveConfigQuietly();
+            RankReading.OverlaySignedInChanged();
+            _log.Info("Overlay: signed in with Battle.net");
+            return battleTag;
+        }
+
+        public async Task SignOutAsync()
+        {
+            var token = Config.OverlayToken;
+            Config.OverlayToken = null;
+            Config.OverlayBattleTag = null;
+            SaveConfigQuietly();
+            RankReading.OverlaySignedInChanged();
+            if (token != null) {
+                // Off the site too, so the token can't be used again
+                await new OverlayApi(() => token).RevokeAsync(CancellationToken.None);
+            }
+        }
+
+        private void SaveConfigQuietly()
+        {
+            try {
+                Config.Save();
+            }
+            catch (Exception ex) {
+                _log.Warn(ex, "Couldn't save the settings");
+            }
         }
 
         /// <summary>Settings' "Show Windows' outline..." (Ranks build only) - from the next game on.</summary>

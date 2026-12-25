@@ -126,7 +126,22 @@ namespace Heroesprofile.Uploader.Common
         public TwitchLiveSession Twitch { get; } = new TwitchLiveSession();
 
         /// <summary>Either live feature needs the battle lobby watched.</summary>
-        private bool WatchesLiveGames => PreMatchPage || Twitch.Enabled || _lobbyReader != null;
+        private bool WatchesLiveGames => PreMatchPage || Twitch.Enabled || _lobbyReader != null || _prematchReader != null;
+
+        // The in-game overlay's scouting: the pre-match id of each game's lobby
+        private Action<int> _prematchReader;
+
+        /// <summary>The in-game overlay's scouting gets each game's pre-match id (null: no longer wanted).</summary>
+        public void SetPrematchReader(Action<int> prematch)
+        {
+            if (_prematchReader == prematch) {
+                return;
+            }
+            _prematchReader = prematch;
+            if (_initialized) {
+                RestartLiveWatchers();
+            }
+        }
 
         private Action<Replay> _lobbyReader;
         private Action<Replay> _stormSaveReader;
@@ -314,7 +329,7 @@ namespace Heroesprofile.Uploader.Common
                 monitor.TempBattleLobbyCreated += async (_, e) => {
 
                     monitor.StopBattleLobbyWatcher();
-                    _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader };
+                    _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader, PrematchPosted = _prematchReader };
 
                     var tmpPath = Path.GetTempFileName();
                     try {

@@ -67,6 +67,16 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                     item.Header = T(item.Header);
                 }
 
+                // Ranks build: the in-game overlay's show/hide, above Quit
+                var overlayAvailable = RankReading.IsAvailable;
+                if (overlayAvailable) {
+                    var overlayItem = new NativeMenuItem(T("Show or hide the overlay"));
+                    overlayItem.Click += (_, _) => RankReading.ToggleOverlay(_viewModel.Config);
+                    var quitAt = _trayIcon.Menu.Items.IndexOf(_trayIcon.Menu.Items.OfType<NativeMenuItemSeparator>().Last());
+                    _trayIcon.Menu.Items.Insert(quitAt, overlayItem);
+                    _window.Opened += (_, _) => RankReading.RegisterOverlayHotkey(_viewModel.Config, _window);
+                }
+
                 // App.axaml's tray.png is the simplified logo (Linux panels scale it down). Windows picks
                 // the exact 16/20/24 px size for its DPI from the .ico, so it stays sharp; the macOS menu
                 // bar wants a black "template" image it tints to match a light or dark menu bar.

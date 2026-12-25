@@ -90,8 +90,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         }
 
         /// <summary>
-        /// Turning rank reading on asks first: it captures the game window and, during the beta, uploads part of
-        /// it. The box is bound one way, so ticking it only ticks the box - the setting (and with it the capture)
+        /// Turning rank reading on asks first: it captures the game window. The box is bound one way, so ticking it only ticks the box - the setting (and with it the capture)
         /// is turned on once the user agrees. Bound both ways, the tick turned rank reading on before the
         /// question even showed, so a game loading meanwhile was captured and could be sent without consent.
         /// </summary>
@@ -110,6 +109,24 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             } else {
                 // The setting never changed, so the binding has nothing to push: untick the box the way the
                 // tick was made (ToggleButton.Toggle uses SetCurrentValue too).
+                box.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+            }
+        }
+
+        /// <summary>Turning the overlay on asks first, like rank reading: it captures the game window.</summary>
+        private async void ShowOverlay_Click(object sender, RoutedEventArgs e)
+        {
+            var box = (CheckBox)sender;
+            if (box.IsChecked != true) {
+                ViewModel.ShowOverlay = false;
+                return;
+            }
+            var turnOn = T("Turn on");
+            var answer = await MessageDialog.ShowAsync(this, T("Show the in-game overlay"),
+                SettingsWindowViewModel.OverlayConsent, turnOn, T("Cancel"));
+            if (answer == turnOn) {
+                ViewModel.ShowOverlay = true;
+            } else {
                 box.SetCurrentValue(CheckBox.IsCheckedProperty, false);
             }
         }

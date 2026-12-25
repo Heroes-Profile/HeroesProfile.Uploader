@@ -11,10 +11,9 @@ namespace Heroesprofile.Uploader.Common
     public class Monitor : IMonitor
     {
         private static Logger _log = LogManager.GetCurrentClassLogger();
-        protected string ProfilePath { get { return ReplayLocation.Current; } }
+        protected virtual string ProfilePath { get { return ReplayLocation.Current; } }
         protected FileSystemWatcher _watcher;
         private string _watchedPath;
-        private bool _scanFailed;
 
         /// <summary>
         /// Fires when a new replay file is found
@@ -27,6 +26,27 @@ namespace Heroesprofile.Uploader.Common
         }
 
         /// <summary>
+        /// A file renamed into place (a sync tool, a restored backup) never fires Created under its final name.
+        /// Renaming a replay to something else fires this too, hence the check.
+        /// </summary>
+        private void OnReplayRenamed(object source, RenamedEventArgs e)
+        {
+            if (e.FullPath.EndsWith(".StormReplay", StringComparison.OrdinalIgnoreCase)) {
+                OnReplayAdded(source, e);
+            }
+        }
+
+        /// <summary>
+        /// Fires when the watcher dropped events, so new replays may have gone unreported
+        /// </summary>
+        public event EventHandler EventsLost;
+        private void OnWatcherError(object source, ErrorEventArgs e)
+        {
+            _log.Warn(e.GetException(), "The replay folder watcher lost events");
+            EventsLost?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
         /// Starts watching filesystem for new replays. When found raises <see cref="ReplayAdded"/> event.
         /// </summary>
         public void Start()
@@ -35,6 +55,8 @@ namespace Heroesprofile.Uploader.Common
                 // replay folder was changed in settings, rebuild the watcher around the new one
                 _watcher.EnableRaisingEvents = false;
                 _watcher.Created -= OnReplayAdded;
+                _watcher.Renamed -= OnReplayRenamed;
+                _watcher.Error -= OnWatcherError;
                 _watcher.Dispose();
                 _watcher = null;
             }
@@ -43,9 +65,14 @@ namespace Heroesprofile.Uploader.Common
                     _watcher = new FileSystemWatcher() {
                         Path = ProfilePath,
                         Filter = "*.StormReplay",
-                        IncludeSubdirectories = true
+                        IncludeSubdirectories = true,
+                        // The most Windows allows for a network folder. Every file in the folder counts
+                        // towards it, not only replays, and the default 8 KB fills up in under 100 events.
+                        InternalBufferSize = 64 * 1024
                     };
                     _watcher.Created += OnReplayAdded;
+                    _watcher.Renamed += OnReplayRenamed;
+                    _watcher.Error += OnWatcherError;
                     _watchedPath = ProfilePath;
                 }
                 catch (Exception ex) {
@@ -75,17 +102,11 @@ namespace Heroesprofile.Uploader.Common
         public IEnumerable<string> ScanReplays()
         {
             try {
-                var files = Directory.GetFiles(ProfilePath, "*.StormReplay", SearchOption.AllDirectories);
-                _scanFailed = false;
-                return files;
+                return Directory.GetFiles(ProfilePath, "*.StormReplay", SearchOption.AllDirectories);
             }
             catch (Exception ex) {
-                // an unreadable folder must not take the app down, the user can point us at another one.
-                // Logged once, not at every rescan until it's back.
-                if (!_scanFailed) {
-                    _log.Error(ex, $"Failed to scan replays in directory: {ProfilePath}");
-                }
-                _scanFailed = true;
+                // an unreadable folder must not take the app down, the user can point us at another one
+                _log.Error(ex, $"Failed to scan replays in directory: {ProfilePath}");
                 return new string[0];
             }
         }

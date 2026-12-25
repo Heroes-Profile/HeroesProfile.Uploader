@@ -22,6 +22,7 @@ public class ManagerTests
     private sealed class NoMonitor : IMonitor, ILiveMonitor
     {
         public event EventHandler<EventArgs<string>>? ReplayAdded { add { } remove { } }
+        public event EventHandler? EventsLost { add { } remove { } }
         public event EventHandler<EventArgs<string>>? TempBattleLobbyCreated { add { } remove { } }
         public event EventHandler<EventArgs<string>>? StormSaveCreated { add { } remove { } }
         public IEnumerable<string> ScanReplays() => Array.Empty<string>();
@@ -176,6 +177,9 @@ public class ManagerTests
         public Action? OnScan { get; set; }
         public event EventHandler<EventArgs<string>>? ReplayAdded;
         public void Raise(string file) => ReplayAdded?.Invoke(this, new EventArgs<string>(file));
+        public event EventHandler? EventsLost;
+        public void LoseEvents() => EventsLost?.Invoke(this, EventArgs.Empty);
+        public int Scans { get; private set; }
         public bool Watching { get; private set; }
         public void Start() => Watching = true;
         public void Stop() => Watching = false;
@@ -183,6 +187,7 @@ public class ManagerTests
         public IEnumerable<string> ScanReplays()
         {
             lock (Replays) {
+                Scans++;
                 var found = Replays.ToArray();
                 OnScan?.Invoke();
                 return found;
@@ -238,53 +243,38 @@ public class ManagerTests
     }
 
     [Fact]
-    public async Task A_replay_the_watcher_did_not_report_is_found_by_the_rescan()
+    public async Task A_replay_the_watcher_lost_is_found_by_one_rescan()
     {
         var folder = new FakeFolder();
         var uploader = new CountingUploader();
-        var manager = new Manager(new NoStorage()) { RescanInterval = TimeSpan.FromMilliseconds(50) };
+        var manager = new Manager(new NoStorage()) { RescanDelay = TimeSpan.FromMilliseconds(500) };
 
         manager.Start(folder, new NoMonitor(), new EligibleAnalyzer(), uploader, null!);
         lock (folder.Replays) {
             folder.Replays.Add("missed.StormReplay");
         }
+        // A burst of losses, as when a lot of files are copied in.
+        folder.LoseEvents();
+        folder.LoseEvents();
+        folder.LoseEvents();
         await WaitFor(() => uploader.Uploaded.Count == 1);
-        // Later rescans, and the watcher reporting it late, don't add it again.
+        // The watcher reporting it late doesn't add it again.
         folder.Raise("missed.StormReplay");
-        await Task.Delay(300, TestContext.Current.CancellationToken);
-        manager.Stop();
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
 
         Assert.Equal("missed.StormReplay", Assert.Single(uploader.Uploaded));
         Assert.Single(manager.Files);
-    }
+        // The startup scan and one more.
+        Assert.Equal(2, folder.Scans);
 
-    [Fact]
-    public async Task A_rescan_leaves_a_replay_that_may_still_be_being_written()
-    {
-        var dir = Directory.CreateTempSubdirectory("hp-rescan-");
-        try {
-            var path = Path.Combine(dir.FullName, "writing.StormReplay");
-            File.WriteAllBytes(path, new byte[10]);
-            var folder = new FakeFolder();
-            var uploader = new CountingUploader();
-            var manager = new Manager(new NoStorage()) { RescanInterval = TimeSpan.FromMilliseconds(50) };
-
-            manager.Start(folder, new NoMonitor(), new EligibleAnalyzer(), uploader, null!);
-            lock (folder.Replays) {
-                folder.Replays.Add(path);
-            }
-            await Task.Delay(300, TestContext.Current.CancellationToken);
-            Assert.Empty(uploader.Uploaded);
-
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-1));
-            await WaitFor(() => uploader.Uploaded.Count == 1);
-            manager.Stop();
-
-            Assert.Single(uploader.Uploaded);
+        // Losing events again later scans again.
+        lock (folder.Replays) {
+            folder.Replays.Add("missed-later.StormReplay");
         }
-        finally {
-            dir.Delete(recursive: true);
-        }
+        folder.LoseEvents();
+        await WaitFor(() => uploader.Uploaded.Count == 2);
+        manager.Stop();
+        Assert.Equal(2, uploader.Uploaded.Count);
     }
 
     [Fact]

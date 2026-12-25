@@ -22,6 +22,7 @@ public class ManagerTests
     private sealed class NoMonitor : IMonitor, ILiveMonitor
     {
         public event EventHandler<EventArgs<string>>? ReplayAdded { add { } remove { } }
+        public event EventHandler? EventsLost { add { } remove { } }
         public event EventHandler<EventArgs<string>>? TempBattleLobbyCreated { add { } remove { } }
         public event EventHandler<EventArgs<string>>? StormSaveCreated { add { } remove { } }
         public IEnumerable<string> ScanReplays() => Array.Empty<string>();
@@ -169,13 +170,121 @@ public class ManagerTests
         Assert.Equal(0, manager.RetryFailed());
     }
 
+    /// <summary>A folder and its watcher: Raise is the watcher's event, OnScan runs once a scan has listed the folder.</summary>
+    private sealed class FakeFolder : IMonitor
+    {
+        public List<string> Replays { get; } = new();
+        public Action? OnScan { get; set; }
+        public event EventHandler<EventArgs<string>>? ReplayAdded;
+        public void Raise(string file) => ReplayAdded?.Invoke(this, new EventArgs<string>(file));
+        public event EventHandler? EventsLost;
+        public void LoseEvents() => EventsLost?.Invoke(this, EventArgs.Empty);
+        public int Scans { get; private set; }
+        public bool Watching { get; private set; }
+        public void Start() => Watching = true;
+        public void Stop() => Watching = false;
+
+        public IEnumerable<string> ScanReplays()
+        {
+            lock (Replays) {
+                Scans++;
+                var found = Replays.ToArray();
+                OnScan?.Invoke();
+                return found;
+            }
+        }
+    }
+
+    private sealed class CountingUploader : IUploader
+    {
+        public System.Collections.Concurrent.ConcurrentBag<string> Uploaded { get; } = new();
+
+        public Task CheckDuplicate(IEnumerable<ReplayFile> replays) => Task.CompletedTask;
+
+        public Task Upload(Replay replay_results, ReplayFile file, bool PostMatchPage)
+        {
+            Uploaded.Add(file.Filename);
+            file.UploadStatus = UploadStatus.Success;
+            return Task.CompletedTask;
+        }
+
+        public Task<UploadStatus> Upload(Replay replay_results, string fingerprint, string file, bool PostMatchPage) =>
+            throw new NotSupportedException();
+    }
+
+    private static async Task WaitFor(Func<bool> condition)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task A_game_that_ends_during_the_startup_scan_is_uploaded()
+    {
+        var folder = new FakeFolder { Replays = { "old.StormReplay" } };
+        folder.OnScan = () => {
+            folder.OnScan = null;
+            // What a FileSystemWatcher does: nothing unless it's already watching.
+            if (folder.Watching) {
+                folder.Raise("during-scan.StormReplay");
+            }
+        };
+        var uploader = new CountingUploader();
+        var manager = new Manager(new NoStorage());
+
+        manager.Start(folder, new NoMonitor(), new EligibleAnalyzer(), uploader, null!);
+        await WaitFor(() => uploader.Uploaded.Count == 2);
+        manager.Stop();
+
+        Assert.Equal(new[] { "during-scan.StormReplay", "old.StormReplay" }, uploader.Uploaded.Order());
+        Assert.Equal(2, manager.Files.Count);
+    }
+
+    [Fact]
+    public async Task A_replay_the_watcher_lost_is_found_by_one_rescan()
+    {
+        var folder = new FakeFolder();
+        var uploader = new CountingUploader();
+        var manager = new Manager(new NoStorage()) { RescanDelay = TimeSpan.FromMilliseconds(500) };
+
+        manager.Start(folder, new NoMonitor(), new EligibleAnalyzer(), uploader, null!);
+        lock (folder.Replays) {
+            folder.Replays.Add("missed.StormReplay");
+        }
+        // A burst of losses, as when a lot of files are copied in.
+        folder.LoseEvents();
+        folder.LoseEvents();
+        folder.LoseEvents();
+        await WaitFor(() => uploader.Uploaded.Count == 1);
+        // The watcher reporting it late doesn't add it again.
+        folder.Raise("missed.StormReplay");
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+
+        Assert.Equal("missed.StormReplay", Assert.Single(uploader.Uploaded));
+        Assert.Single(manager.Files);
+        // The startup scan and one more.
+        Assert.Equal(2, folder.Scans);
+
+        // Losing events again later scans again.
+        lock (folder.Replays) {
+            folder.Replays.Add("missed-later.StormReplay");
+        }
+        folder.LoseEvents();
+        await WaitFor(() => uploader.Uploaded.Count == 2);
+        manager.Stop();
+        Assert.Equal(2, uploader.Uploaded.Count);
+    }
+
     [Fact]
     public async Task A_live_file_is_read_only_once_it_stops_growing()
     {
         // Linux/macOS: nothing stops the app reading the battle lobby while the game is still writing it.
         var dir = Directory.CreateTempSubdirectory("hp-settle-");
         try {
-            var path = Path.Combine(dir.FullName, "replay.server.battlelobby");
+            // Not named *.battlelobby: an uploader running on this machine watches the temp folder for those.
+            var path = Path.Combine(dir.FullName, "live.bin");
             File.WriteAllBytes(path, new byte[1000]);
             // Well over the writer's 100ms gaps: a stalled CI runner once let a 300ms settle time pass mid-write.
             var manager = new Manager(new NoStorage()) { LiveFileSettleTime = TimeSpan.FromMilliseconds(1000) };

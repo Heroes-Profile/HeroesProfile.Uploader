@@ -19,6 +19,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             (UploadStatus.TooOld, N("Too old")),
             (UploadStatus.Incomplete, N("Incomplete")),
             (UploadStatus.Brawl, N("Brawl")),
+            (UploadStatus.Rejected, N("Rejected")),
         };
 
         /// <summary>

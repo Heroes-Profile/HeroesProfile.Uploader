@@ -281,16 +281,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
                 return;
             }
 
-            Directory.CreateDirectory(AppConfig.DataDir);
-            Manager = new Manager(new ReplayStorage(Path.Combine(AppConfig.DataDir, "replays_v8.xml"))) {
-                PreMatchPage = Config.PreMatchPage,
-                PostMatchPage = Config.PostMatchPage,
-                DeleteAfterUpload = Config.DeleteAfterUpload,
-                LiveFileSettleTime = SettledMonitor.LiveFileSettleTimeFor(Platform),
-            };
-            WebhookNotifier.WebhookUrl = Config.WebhookUrl;
-            Manager.Twitch.Key = Config.TwitchUploaderKey;
-            Manager.Twitch.Enabled = Config.TwitchExtension;
+            Manager = ManagerSetup.Create(Config);
             Manager.Twitch.StatusChanged += (_, e) => Dispatcher.UIThread.Post(() => TwitchStatus = e.Data);
 
             _bridge = new ReplayListBridge(Manager);

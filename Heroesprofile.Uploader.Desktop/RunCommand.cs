@@ -4,7 +4,6 @@ using Heroesprofile.Uploader.Desktop.Platform;
 using Heroesprofile.Uploader.Desktop.Updates;
 using NLog;
 using System;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,19 +27,11 @@ namespace Heroesprofile.Uploader.Desktop
             }
             var folders = ReplayFolderSetup.ApplyForCommand(Platforms.Current, replayPathOverride, config);
 
-            WebhookNotifier.WebhookUrl = config.WebhookUrl;
-
-            Directory.CreateDirectory(AppConfig.DataDir);
-            var manager = new Manager(new ReplayStorage(Path.Combine(AppConfig.DataDir, "replays_v8.xml"))) {
-                PreMatchPage = config.PreMatchPage,
-                PostMatchPage = config.PostMatchPage,
-                DeleteAfterUpload = config.DeleteAfterUpload,
-                LiveFileSettleTime = SettledMonitor.LiveFileSettleTimeFor(Platforms.Current),
-            };
+            var manager = ManagerSetup.Create(config);
 
             _log.Info($"Starting on {Platforms.Current.Name}: replayPath={config.ReplayPath}, accounts={folders.Accounts}, " +
                 $"preMatchPage={config.PreMatchPage}, postMatchPage={config.PostMatchPage}, " +
-                $"webhook={(string.IsNullOrWhiteSpace(config.WebhookUrl) ? "off" : "on")}");
+                $"twitchExtension={config.TwitchExtension}, webhook={(string.IsNullOrWhiteSpace(config.WebhookUrl) ? "off" : "on")}");
 
             // SIGINT/SIGTERM both mean "shut down cleanly" - systemd sends SIGTERM on `stop`,
             // Ctrl+C sends SIGINT. Cancel = true stops the runtime from also terminating the process,

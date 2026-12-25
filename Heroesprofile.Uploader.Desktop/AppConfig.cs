@@ -270,33 +270,37 @@ namespace Heroesprofile.Uploader.Desktop
         /// <summary>
         /// Writes this config back to <see cref="ConfigPath"/>, creating its folder if needed. Contains
         /// the Twitch uploader key in plain text (see <see cref="TwitchUploaderKey"/>), so the file is
-        /// created 0600 (no world/group read) with no window where it's briefly world-readable, and any
-        /// pre-existing file (created 0644 before this existed) is chmod'd back down to 0600 too.
+        /// created 0600 (no world/group read) with no window where it's briefly world-readable, replacing any
+        /// pre-existing file (created 0644 before this existed).
         /// </summary>
-        public void Save()
+        public void Save() => SaveTo(ConfigPath);
+
+        internal void SaveTo(string path)
         {
-            var dir = Path.GetDirectoryName(ConfigPath);
-            Directory.CreateDirectory(dir);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
 
-            var json = ToJson();
-            if (OperatingSystem.IsWindows()) {
-                // %APPDATA% is already private to the user.
-                File.WriteAllText(ConfigPath, json);
-                return;
+            // A config.json linked in from elsewhere (a dotfiles folder) stays a link: replace what it points at.
+            if (File.Exists(path) && File.ResolveLinkTarget(path, returnFinalTarget: true) is FileSystemInfo target) {
+                path = target.FullName;
             }
 
-            using (var stream = new FileStream(ConfigPath, new FileStreamOptions {
-                Mode = FileMode.Create,
-                Access = FileAccess.Write,
-                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
-            }))
-            using (var writer = new StreamWriter(stream)) {
-                writer.Write(json);
+            // Written next to the real file and swapped in, as ReplayStorage does: cut short halfway, a plain
+            // overwrite leaves a file that can't be read, and the app starts over from default settings.
+            var tmp = path + ".tmp";
+            File.Delete(tmp);
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) {
+                // On Windows %APPDATA% is already private to the user.
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             }
-
-            // UnixCreateMode only takes effect when the file is actually created - a file that already
-            // existed (e.g. 0644 from before this code existed) keeps its old mode across FileMode.Create.
-            File.SetUnixFileMode(ConfigPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            using (var stream = new FileStream(tmp, options)) {
+                using (var writer = new StreamWriter(stream, leaveOpen: true)) {
+                    writer.Write(ToJson());
+                }
+                // On disk before the swap, or a power cut could keep the rename but not the data.
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(tmp, path, overwrite: true);
         }
     }
 }

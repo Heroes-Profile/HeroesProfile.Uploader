@@ -32,6 +32,69 @@ public class AppConfigTests
         Assert.DoesNotContain("\"Prefix\"", json);
     }
 
+    [Fact]
+    public void A_save_that_fails_keeps_the_previous_settings()
+    {
+        var dir = Directory.CreateTempSubdirectory("hp-config-");
+        try {
+            var path = Path.Combine(dir.FullName, "config.json");
+            new AppConfig { WebhookUrl = "https://example.com/first" }.SaveTo(path);
+
+            // Stands in for a full disk or a crash: the new settings can't be written.
+            Directory.CreateDirectory(path + ".tmp");
+            Assert.ThrowsAny<Exception>(() => new AppConfig { WebhookUrl = "https://example.com/second" }.SaveTo(path));
+
+            Assert.Equal("https://example.com/first", AppConfig.FromJson(File.ReadAllText(path)).WebhookUrl);
+        }
+        finally {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Saving_replaces_the_settings_and_leaves_nothing_else_behind()
+    {
+        var dir = Directory.CreateTempSubdirectory("hp-config-");
+        try {
+            var path = Path.Combine(dir.FullName, "config.json");
+            File.WriteAllText(path, "{}"); // 0644 on Linux and macOS, as early versions made it
+            // Left by a save that was cut short.
+            File.WriteAllText(path + ".tmp", "{ \"WebhookUrl\": \"https://exam");
+
+            new AppConfig { WebhookUrl = "https://example.com/hook" }.SaveTo(path);
+
+            Assert.Equal("https://example.com/hook", AppConfig.FromJson(File.ReadAllText(path)).WebhookUrl);
+            Assert.Equal(path, Assert.Single(Directory.GetFiles(dir.FullName)));
+            if (!OperatingSystem.IsWindows()) {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            }
+        }
+        finally {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Saving_through_a_link_keeps_the_link()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Making links needs extra rights on Windows");
+        var dir = Directory.CreateTempSubdirectory("hp-config-");
+        try {
+            var target = Path.Combine(dir.FullName, "dotfiles.json");
+            var path = Path.Combine(dir.FullName, "config.json");
+            File.WriteAllText(target, "{}");
+            File.CreateSymbolicLink(path, target);
+
+            new AppConfig { WebhookUrl = "https://example.com/hook" }.SaveTo(path);
+
+            Assert.NotNull(new FileInfo(path).LinkTarget);
+            Assert.Equal("https://example.com/hook", AppConfig.FromJson(File.ReadAllText(target)).WebhookUrl);
+        }
+        finally {
+            dir.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("https://github.com/Heroes-Profile/HeroesProfile.Uploader", "Heroes-Profile/HeroesProfile.Uploader")] // how the WPF app stored it
     [InlineData("https://github.com/someone/fork/", "someone/fork")]

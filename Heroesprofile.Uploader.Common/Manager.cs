@@ -51,10 +51,17 @@ namespace Heroesprofile.Uploader.Common
         /// <summary>A rescan leaves out files written more recently than this: the game may still be writing them.</summary>
         internal TimeSpan RescanMinAge { get; set; } = TimeSpan.FromSeconds(30);
 
-        private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
-
         // Held while adding to Files: the watcher and a rescan can find the same replay at the same time.
         private readonly object _addLock = new object();
+
+        /// <summary>
+        /// How long after each failure in a row a replay is tried again by itself. After the last one it's left
+        /// for Retry failed or the next start, so a replay the site can't take isn't sent forever.
+        /// </summary>
+        internal TimeSpan[] RetryDelays { get; set; } = {
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromHours(1), TimeSpan.FromHours(3),
+        };
+        private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
         public event PropertyChangedEventHandler PropertyChanged;
 
         // Signaled (set) = not paused. Starts signaled so a Manager that's never paused behaves
@@ -449,6 +456,31 @@ namespace Heroesprofile.Uploader.Common
             return failed.Count;
         }
 
+        /// <summary>
+        /// Queues a replay whose upload just failed again after the next of <see cref="RetryDelays"/>, so a
+        /// dropped connection or a site outage doesn't leave it failed until someone notices.
+        /// </summary>
+        private async Task RetryLater(ReplayFile file)
+        {
+            var attempt = ++file.FailedAttempts;
+            if (attempt > RetryDelays.Length) {
+                return;
+            }
+            try {
+                await Task.Delay(RetryDelays[attempt - 1], _stopping.Token);
+            }
+            catch (OperationCanceledException) {
+                return;
+            }
+            // Retry failed may have got there first; if that failed too, its own wait is the one that counts.
+            if (file.UploadStatus != UploadStatus.UploadError || file.FailedAttempts != attempt) {
+                return;
+            }
+            _log.Info($"Retrying {file} by itself (attempt {attempt} of {RetryDelays.Length})");
+            file.UploadStatus = UploadStatus.None;
+            processingQueue.Add(file);
+        }
+
         // Files is added to from background threads without a lock, so a plain enumeration can race an
         // insert and throw; copying it again is cheap and safe. ToList copies with CopyTo rather than
         // enumerating, and that fails differently: an insert between it reading the count and copying
@@ -535,6 +567,9 @@ namespace Heroesprofile.Uploader.Common
                     if (file != null && file.UploadStatus == UploadStatus.InProgress) {
                         file.UploadStatus = UploadStatus.UploadError;
                     }
+                }
+                if (file?.UploadStatus == UploadStatus.UploadError) {
+                    RetryLater(file).Forget();
                 }
             }
         }

@@ -10,6 +10,7 @@ using Nito.AsyncEx;
 using System.Diagnostics;
 using Heroes.ReplayParser;
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 
 namespace Heroesprofile.Uploader.Common
 {
@@ -127,6 +128,9 @@ namespace Heroesprofile.Uploader.Common
 
         /// <summary>Either live feature needs the battle lobby watched.</summary>
         private bool WatchesLiveGames => PreMatchPage || Twitch.Enabled || _lobbyReader != null;
+
+        /// <summary>SHA-256 of the last battle lobby handled, so the same game isn't sent twice.</summary>
+        private string _lastLobbyHash;
 
         private Action<Replay> _lobbyReader;
         private Action<Replay> _stormSaveReader;
@@ -314,13 +318,21 @@ namespace Heroesprofile.Uploader.Common
                 monitor.TempBattleLobbyCreated += async (_, e) => {
 
                     monitor.StopBattleLobbyWatcher();
-                    _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader };
 
                     var tmpPath = Path.GetTempFileName();
                     try {
                         await EnsureFileAvailable(e.Data);
                         await WaitUntilSettled(e.Data);
                         await SafeCopy(e.Data, tmpPath, true);
+
+                        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tmpPath)));
+                        if (hash == _lastLobbyHash) {
+                            _log.Debug($"Battlelobby '{e.Data}' is the game already handled, skipping it");
+                            return;
+                        }
+                        _lastLobbyHash = hash;
+
+                        _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader };
                         await _liveProcessor.StartProcessing(tmpPath);
                     }
                     catch (Exception ex) {

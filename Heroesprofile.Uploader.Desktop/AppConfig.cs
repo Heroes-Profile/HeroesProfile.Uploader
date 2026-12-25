@@ -284,7 +284,7 @@ namespace Heroesprofile.Uploader.Desktop
                 path = target.FullName;
             }
 
-            // Written next to the real file and swapped in, as ReplayStorage does: cut short halfway, a plain
+            // Written next to the real file and swapped in: cut short halfway, a plain
             // overwrite leaves a file that can't be read, and the app starts over from default settings.
             var tmp = path + ".tmp";
             File.Delete(tmp);

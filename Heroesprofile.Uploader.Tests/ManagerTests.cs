@@ -8,14 +8,14 @@ public class ManagerTests
 {
     private sealed class NoStorage : IReplayStorage
     {
-        public void Save(IEnumerable<ReplayFile> files) { }
+        public void Save(ReplayFile file) { }
         public IEnumerable<ReplayFile> Load() => Array.Empty<ReplayFile>();
     }
 
     /// <summary>A replay list that's just the given files, all still to upload.</summary>
     private sealed class Storage(params ReplayFile[] files) : IReplayStorage
     {
-        public void Save(IEnumerable<ReplayFile> saved) { }
+        public void Save(ReplayFile saved) { }
         public IEnumerable<ReplayFile> Load() => files;
     }
 
@@ -140,6 +140,33 @@ public class ManagerTests
         // The upload and its two retries, then it stays failed for Retry failed or the next start.
         Assert.Equal(3, uploader.Uploads);
         Assert.Equal(UploadStatus.UploadError, file.UploadStatus);
+    }
+
+    /// <summary>The replay list is the given files; records the status of each one saved.</summary>
+    private sealed class RecordingStorage(params ReplayFile[] files) : IReplayStorage
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<UploadStatus> Saved { get; } = new();
+        public void Save(ReplayFile file) => Saved.Enqueue(file.UploadStatus);
+        public IEnumerable<ReplayFile> Load() => files;
+    }
+
+    [Fact]
+    public async Task Only_a_final_result_is_saved()
+    {
+        var file = new ReplayFile("a.StormReplay");
+        var storage = new RecordingStorage(file);
+        var manager = new Manager(storage) { RetryDelays = new[] { TimeSpan.FromMilliseconds(20) } };
+        var monitor = new NoMonitor();
+        manager.Start(monitor, monitor, new EligibleAnalyzer(), new FlakyUploader(failures: 1), null!);
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (storage.Saved.IsEmpty && timer.Elapsed < TimeSpan.FromSeconds(5)) {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        manager.Stop();
+
+        // The failed upload is left out, to be tried again at the next start; the retry that worked is saved.
+        Assert.Equal(new[] { UploadStatus.Success }, storage.Saved);
     }
 
     [Fact]

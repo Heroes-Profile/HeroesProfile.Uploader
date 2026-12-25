@@ -555,7 +555,7 @@ namespace Heroesprofile.Uploader.Common
                             }
                         }
                     }
-                    SaveReplayList();
+                    SaveResult(file);
                     if (ShouldDelete(file, replay)) {
                         //DeleteReplay(file);
                     }
@@ -587,15 +587,17 @@ namespace Heroesprofile.Uploader.Common
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Aggregates)));
         }
 
-        private void SaveReplayList()
+        private void SaveResult(ReplayFile file)
         {
             try {
                 // save only replays with fixed status. Will retry failed ones on next launch.
-                var ignored = new[] { UploadStatus.None, UploadStatus.UploadError, UploadStatus.InProgress };
-                _storage.Save(Snapshot().Where(x => !ignored.Contains(x.UploadStatus)));
+                if (file.UploadStatus is UploadStatus.None or UploadStatus.UploadError or UploadStatus.InProgress) {
+                    return;
+                }
+                _storage.Save(file);
             }
             catch (Exception ex) {
-                _log.Error(ex, "Error saving replay list");
+                _log.Error(ex, "Error saving replay result");
             }
         }
 

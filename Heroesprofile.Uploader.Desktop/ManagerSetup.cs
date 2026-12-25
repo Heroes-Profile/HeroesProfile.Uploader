@@ -13,7 +13,11 @@ namespace Heroesprofile.Uploader.Desktop
         public static Manager Create(AppConfig config)
         {
             Directory.CreateDirectory(AppConfig.DataDir);
-            var manager = new Manager(new ReplayStorage(Path.Combine(AppConfig.DataDir, "replays_v8.xml"))) {
+            var db = Path.Combine(AppConfig.DataDir, "replays.db");
+            var results = new ResultsLog(Path.Combine(AppConfig.DataDir, "results.jsonl"));
+            SqliteReplayStorage.ImportIfNeeded(db, Path.Combine(AppConfig.DataDir, "replays_v8.xml"), results);
+            var storage = new SqliteReplayStorage(db, results);
+            var manager = new Manager(storage) {
                 PreMatchPage = config.PreMatchPage,
                 PostMatchPage = config.PostMatchPage,
                 DeleteAfterUpload = config.DeleteAfterUpload,

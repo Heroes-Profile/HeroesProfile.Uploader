@@ -56,6 +56,41 @@ public sealed class WinePrefixTests : IDisposable
     }
 
     [Fact]
+    public void Uses_TEMP_from_user_reg()
+    {
+        // Older prefixes set TEMP to C:\users\<user>\Temp and leave AppData\Local\Temp empty (#123)
+        Make("drive_c", "users", "kuba", "AppData", "Local", "Temp");
+        var temp = Make("drive_c", "users", "kuba", "Temp");
+        File.WriteAllText(Path.Combine(_root, "user.reg"),
+            "WINE REGISTRY Version 2\n\n[Environment] 1700000000\n#time=1da0000000000000\n" +
+            "\"TEMP\"=\"C:\\\\users\\\\kuba\\\\Temp\"\n\"TMP\"=\"C:\\\\users\\\\kuba\\\\Temp\"\n");
+
+        Assert.Equal(temp, WinePrefix.FindTemp(_root));
+    }
+
+    [Fact]
+    public void Expands_USERPROFILE_in_TEMP_from_user_reg()
+    {
+        var accounts = Make("pfx", "drive_c", "users", "steamuser", "Documents", "Heroes of the Storm", "Accounts");
+        var temp = Make("pfx", "drive_c", "users", "steamuser", "Local Temp");
+        File.WriteAllText(Path.Combine(_root, "pfx", "user.reg"),
+            "[Software\\\\Wine] 1700000000\n\"TEMP\"=\"C:\\\\wrong\"\n\n" +
+            "[Environment] 1700000000\n\"TEMP\"=str(2):\"%USERPROFILE%\\\\Local Temp\"\n");
+
+        Assert.Equal(temp, WinePrefix.FindTemp(accounts));
+    }
+
+    [Fact]
+    public void Falls_back_to_AppData_when_TEMP_from_user_reg_is_missing_or_elsewhere()
+    {
+        var temp = Make("drive_c", "users", "steamuser", "AppData", "Local", "Temp");
+        File.WriteAllText(Path.Combine(_root, "user.reg"),
+            "[Environment] 1700000000\n\"TEMP\"=\"D:\\\\Temp\"\n");
+
+        Assert.Equal(temp, WinePrefix.FindTemp(_root));
+    }
+
+    [Fact]
     public void Returns_null_when_nothing_matches()
     {
         Make("drive_c", "users", "steamuser", "Documents");

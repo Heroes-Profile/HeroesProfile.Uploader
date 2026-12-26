@@ -117,7 +117,7 @@ namespace Heroesprofile.Uploader.Desktop
         private static void WarnIfNoBattleLobby(IPlatform platform, Folders folders)
         {
             if (platform.ReplayPathIsWinePrefix && folders.BattleLobby == null) {
-                _log.Warn("Could not find the prefix's temp folder (drive_c/users/*/AppData/Local/Temp). " +
+                _log.Warn("Could not find the prefix's temp folder (TEMP in user.reg, or drive_c/users/*/AppData/Local/Temp). " +
                     "The pre-match page and Twitch extension won't see the battle lobby, but replay uploads are unaffected.");
             }
         }

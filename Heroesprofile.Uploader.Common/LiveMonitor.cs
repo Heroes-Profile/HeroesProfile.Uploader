@@ -127,7 +127,8 @@ namespace Heroesprofile.Uploader.Common
                     // Directory.CreateDirectory(BattleLobbyTempPath);
                     _battlelobby_watcher = new FileSystemWatcher() {
                         Path = BattleLobbyTempPath,
-                        Filter = "*.battlelobby",
+                        // the exact name, so copies of it elsewhere in the temp folder aren't taken for a new game
+                        Filter = "replay.server.battlelobby",
                         IncludeSubdirectories = true
                     };
                     _battlelobby_watcher.Changed -= OnBattleLobbyAdded;

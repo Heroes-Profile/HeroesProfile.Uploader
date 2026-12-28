@@ -257,7 +257,8 @@ namespace Heroesprofile.Uploader.Common
                 replays.RemoveAll(x => listed.Contains(x.Filename));
                 Files.AddRange(replays);
             }
-            replays.Where(x => x.UploadStatus == UploadStatus.None).Map(x => processingQueue.Add(x));
+            // The queue is a stack, so adding newest first sends the oldest game first.
+            replays.Where(x => x.UploadStatus == UploadStatus.None).OrderByDescending(Analyzer.PlayedAt).Map(x => processingQueue.Add(x));
             StartBattleLobbyWatcherEvent();
             StartStormSaveWatcherEvent();
 
@@ -278,7 +279,7 @@ namespace Heroesprofile.Uploader.Common
                 added = filenames.Where(listed.Add).Select(x => new ReplayFile(x)).OrderBy(x => x.Created).ToList();
                 added.Map(x => Files.Insert(0, x));
             }
-            added.Map(x => processingQueue.Add(x));
+            added.OrderBy(Analyzer.PlayedAt).Map(x => processingQueue.Add(x));
             return added.Count;
         }
 

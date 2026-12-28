@@ -2,6 +2,8 @@
 using NLog;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,6 +16,37 @@ namespace Heroesprofile.Uploader.Common
         public int MinimumBuild { get; set; }
 
         private static Logger _log = LogManager.GetCurrentClassLogger();
+
+        /// <summary>
+        /// When the game was played, in UTC, for uploading oldest first: the date the game puts in the file
+        /// name, else the replay's own from a minimal parse, else when the file was last written. Not the
+        /// creation date, which copying or syncing the folder resets.
+        /// </summary>
+        public static DateTime PlayedAt(ReplayFile file)
+        {
+            var name = Path.GetFileName(file.Filename);
+            if (name.Length >= 19 && DateTime.TryParseExact(name.Substring(0, 19), "yyyy-MM-dd HH.mm.ss",
+                    CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var named)) {
+                return named.ToUniversalTime();
+            }
+
+            try {
+                var (_, replay) = DataParser.ParseReplay(file.Filename, false, ParseOptions.MinimalParsing);
+                if (replay != null && replay.Timestamp > DateTime.MinValue) {
+                    return DateTime.SpecifyKind(replay.Timestamp, DateTimeKind.Utc);
+                }
+            }
+            catch (Exception e) {
+                _log.Warn(e, $"Could not read the game date of {file}");
+            }
+
+            try {
+                return File.GetLastWriteTimeUtc(file.Filename);
+            }
+            catch (Exception) {
+                return file.Created.ToUniversalTime();
+            }
+        }
 
         /// <summary>
         /// Analyze replay locally before uploading

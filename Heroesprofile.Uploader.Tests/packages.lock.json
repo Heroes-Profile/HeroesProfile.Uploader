@@ -359,7 +359,7 @@
           "Avalonia.Themes.Simple": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Heroesprofile.Uploader.Common": "[1.0.4, )",
-          "System.Security.Cryptography.ProtectedData": "[10.0.16, )",
+          "System.Security.Cryptography.ProtectedData": "[11.0.1, )",
           "Velopack": "[1.2.161, )"
         }
       },
@@ -464,9 +464,9 @@
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "OQ//5KAkMYVd4qboo5sUKfYZW+BDprAgx7wzLNBkNXB1+hmh8u0GIglDwakZ2rEDUHpczbIipqlIfNscAPV2tw=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "+gV7Rrx2fQXRfCxeXqMTOaaWOpvRy6E/6iy2tnNiY3bjoptXHEZMP+PP/+xVdBi8uERH31u4nJk0lhKOh75yyA=="
       },
       "Velopack": {
         "type": "CentralTransitive",

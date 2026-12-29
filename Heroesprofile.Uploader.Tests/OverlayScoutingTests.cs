@@ -99,6 +99,26 @@ public class OverlayScoutingTests
     }
 
     [Fact]
+    public void A_partys_players_are_listed_next_to_each_other()
+    {
+        var lobby = JObject.Parse("""
+            {"0":{"players":[{"battletag":"A","blizz_id":11,"region":1},{"battletag":"B","blizz_id":12,"region":1},{"battletag":"C","blizz_id":13,"region":1},
+                             {"battletag":"D","blizz_id":14,"region":1},{"battletag":"E","blizz_id":15,"region":1}]}}
+            """);
+        var parties = JObject.Parse("""
+            {"players":[{"blizz_id":12,"region":1,"party":"red","replays":[1]},{"blizz_id":14,"region":1,"party":"red","replays":[1]}]}
+            """);
+        var match = new Match("ar", lobby, parties);
+        var expected = new[] { "A", "B", "D", "C", "E" };
+
+        Assert.Equal(expected, Loading(match, Me, Short!)[0].Players.Select(p => p.Player));
+        // Before the heroes are known, and after
+        Assert.Equal(expected, InMatch(match, Me)[0].Players.Select(p => p.Title));
+        var players = "ABCDE".Select((name, i) => new MatchPlayer(name.ToString(), new PlayerId(11 + i, 1), 0, "valla", "Valla")).ToArray();
+        Assert.Equal(expected, InMatch(match with { Players = players }, Me)[0].Players.Select(p => p.Player));
+    }
+
+    [Fact]
     public void In_match_says_no_data_only_once_the_site_has_answered()
     {
         var match = new Match("sl", AsList, null, new[] { new MatchPlayer("Me", new PlayerId(2, 1), 1, "abathur", "Abathur") });

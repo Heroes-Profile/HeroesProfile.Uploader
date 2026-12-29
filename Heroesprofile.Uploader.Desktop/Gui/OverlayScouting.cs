@@ -116,7 +116,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             var teams = new List<OverlayViewModel.TeamView>();
             foreach (var team in Ordered(lobby, p => p.Team, yours?.Team)) {
                 bool? ally = yours == null ? null : team.Key == yours.Team;
-                var rows = team.Select(p => {
+                var rows = PartiesTogether(team.Select(p => {
                     var stats = Overall(p.Data, match.Mode);
                     var party = p.Id is PlayerId id ? parties.GetValueOrDefault(id) : null;
                     return new OverlayViewModel.PlayerRow(
@@ -130,7 +130,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                         Party = (string)party?["party"],
                         Together = p == yours ? 0 : GamesTogether(yourParty, party),
                     };
-                }).ToList();
+                }), r => r.Party);
                 var rates = rows.Where(r => r.WinRate != null).Select(r => r.WinRate.Value).ToList();
                 var average = (double?)TeamData(match.Prematch, team.Key)?[$"average_{match.Mode}_mmr"];
                 var summary = string.Join(" · ", new[] {
@@ -157,10 +157,10 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 return Ordered(lobby, p => p.Team, yoursInLobby?.Team).Select(team => new OverlayViewModel.MatchTeamView(
                     yoursInLobby == null ? null : team.Key == yoursInLobby.Team,
                     team.Key,
-                    team.Select(p => {
+                    PartiesTogether(team.Select(p => {
                         var stats = Overall(p.Data, match.Mode);
                         return new OverlayViewModel.MatchRow(null, p.Name ?? T("Private"), "", stats.Rank, stats.WinRate, 0, p == yoursInLobby) { Party = Party(p.Id) };
-                    }))).ToList();
+                    }), r => r.Party))).ToList();
             }
 
             var known = lobby.Where(p => p.Id != null).GroupBy(p => p.Id.Value).ToDictionary(g => g.Key, g => g.First().Data);
@@ -169,7 +169,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             return Ordered(match.Players, p => p.Team, yours?.Team).Select(team => new OverlayViewModel.MatchTeamView(
                 yours == null ? null : team.Key == yours.Team,
                 team.Key,
-                team.Select(p => {
+                PartiesTogether(team.Select(p => {
                     var hero = onHero.GetValueOrDefault(p.Id);
                     var games = (int?)hero?["games_played"] ?? 0;
                     var rank = known.TryGetValue(p.Id, out var data) ? Overall(data, match.Mode).Rank : "";
@@ -180,7 +180,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                         StatsLoading = match.HeroStats == null && match.HeroStatsLoading,
                         StatsMissing = match.HeroStats == null && !match.HeroStatsLoading,
                     };
-                }))).ToList();
+                }), r => r.Party))).ToList();
         }
 
         /// <summary>The first build of a talents answer (uploader/overlay/talents), or null when it has none.</summary>
@@ -221,6 +221,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         }
 
         private static IEnumerable<long> Replays(JObject player) => player["replays"]?.Values<long>() ?? Enumerable.Empty<long>();
+
+        // A team's players in the order they came, each party's next to each other where its first one is
+        private static List<T> PartiesTogether<T>(IEnumerable<T> players, Func<T, string> party) =>
+            players.Select((player, i) => (Player: player, Key: party(player) is { Length: > 0 } name ? name : $"alone {i}"))
+                .GroupBy(p => p.Key).SelectMany(g => g.Select(p => p.Player)).ToList();
 
         // The two teams by number, yours first
         private static IEnumerable<IGrouping<int, T>> Ordered<T>(IEnumerable<T> players, Func<T, int> team, int? yours) =>

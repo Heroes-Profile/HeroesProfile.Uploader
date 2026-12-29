@@ -10,6 +10,7 @@ using Nito.AsyncEx;
 using System.Diagnostics;
 using Heroes.ReplayParser;
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 
 namespace Heroesprofile.Uploader.Common
 {
@@ -143,6 +144,9 @@ namespace Heroesprofile.Uploader.Common
             }
         }
 
+        /// <summary>SHA-256 of the last battle lobby handled, so the same game isn't sent twice.</summary>
+        private string _lastLobbyHash;
+
         private Action<Replay> _lobbyReader;
         private Action<Replay> _stormSaveReader;
         private Action<Replay, ReplayFile> _uploadedReader;
@@ -268,7 +272,8 @@ namespace Heroesprofile.Uploader.Common
                 replays.RemoveAll(x => listed.Contains(x.Filename));
                 Files.AddRange(replays);
             }
-            replays.Where(x => x.UploadStatus == UploadStatus.None).Map(x => processingQueue.Add(x));
+            // The queue is a stack, so adding newest first sends the oldest game first.
+            replays.Where(x => x.UploadStatus == UploadStatus.None).OrderByDescending(Analyzer.PlayedAt).Map(x => processingQueue.Add(x));
             StartBattleLobbyWatcherEvent();
             StartStormSaveWatcherEvent();
 
@@ -289,7 +294,7 @@ namespace Heroesprofile.Uploader.Common
                 added = filenames.Where(listed.Add).Select(x => new ReplayFile(x)).OrderBy(x => x.Created).ToList();
                 added.Map(x => Files.Insert(0, x));
             }
-            added.Map(x => processingQueue.Add(x));
+            added.OrderBy(Analyzer.PlayedAt).Map(x => processingQueue.Add(x));
             return added.Count;
         }
 
@@ -329,13 +334,21 @@ namespace Heroesprofile.Uploader.Common
                 monitor.TempBattleLobbyCreated += async (_, e) => {
 
                     monitor.StopBattleLobbyWatcher();
-                    _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader, PrematchPosted = _prematchReader };
 
                     var tmpPath = Path.GetTempFileName();
                     try {
                         await EnsureFileAvailable(e.Data);
                         await WaitUntilSettled(e.Data);
                         await SafeCopy(e.Data, tmpPath, true);
+
+                        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tmpPath)));
+                        if (hash == _lastLobbyHash) {
+                            _log.Debug($"Battlelobby '{e.Data}' is the game already handled, skipping it");
+                            return;
+                        }
+                        _lastLobbyHash = hash;
+
+                        _liveProcessor = new LiveProcessor(PreMatchPage, Twitch) { LobbyParsed = _lobbyReader, PrematchPosted = _prematchReader };
                         await _liveProcessor.StartProcessing(tmpPath);
                     }
                     catch (Exception ex) {

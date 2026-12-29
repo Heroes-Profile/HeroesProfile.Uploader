@@ -150,6 +150,19 @@ namespace Heroesprofile.Uploader.Common
         private Action<Replay> _lobbyReader;
         private Action<Replay> _stormSaveReader;
         private Action<Replay, ReplayFile> _uploadedReader;
+        private Action<string> _writtenReader;
+        private Action<ReplayFile> _skippedReader;
+
+        /// <summary>
+        /// What to call with a replay the game has just written - it does as a match ends, played out or left - and with
+        /// one that then turns out not to be for Heroes Profile (versus A.I., left early, a custom game...), so no result
+        /// is waited for. Null for nothing.
+        /// </summary>
+        public void SetReplayReaders(Action<string> written, Action<ReplayFile> skipped)
+        {
+            _writtenReader = written;
+            _skippedReader = skipped;
+        }
 
         /// <summary>
         /// What to call with each game's live files and finished replay, or null for any of them to call
@@ -240,6 +253,12 @@ namespace Heroesprofile.Uploader.Common
             _live_monitor = live_monitor;
 
             _monitor.ReplayAdded += async (_, e) => {
+                try {
+                    _writtenReader?.Invoke(e.Data);
+                }
+                catch (Exception ex) {
+                    _log.Warn(ex, $"New replay reader failed on {e.Data}");
+                }
                 await EnsureFileAvailable(e.Data);
 
                 // The game this replay finishes: send the Twitch extension any talent
@@ -581,6 +600,13 @@ namespace Heroesprofile.Uploader.Common
                             catch (Exception ex) {
                                 _log.Warn(ex, $"Replay uploaded reader failed on {file}");
                             }
+                        }
+                    } else if (file.UploadStatus is not (UploadStatus.InProgress or UploadStatus.UploadError)) {
+                        try {
+                            _skippedReader?.Invoke(file);
+                        }
+                        catch (Exception ex) {
+                            _log.Warn(ex, $"Skipped replay reader failed on {file}");
                         }
                     }
                     SaveResult(file);

@@ -102,6 +102,16 @@ namespace Heroesprofile.Uploader.RankCapture
         {
             lock (_lock) {
                 _finishedSampler?.OnStormSave(save);
+                // A match gone back into, or on already when the uploader started: no lobby file came for it
+                _inGameSince ??= DateTime.UtcNow;
+            }
+        }
+
+        /// <summary>The game wrote its replay: the match is over, played out or left, and the next draft can be read.</summary>
+        public void OnMatchOver()
+        {
+            lock (_lock) {
+                _inGameSince = null;
             }
         }
 
@@ -154,8 +164,8 @@ namespace Heroesprofile.Uploader.RankCapture
             }
         }
 
-        // The game's replay folder in its temp folder holds the lobby file for as long as the match is on, and goes the
-        // moment it ends (left, lost, won). A versus A.I. game's replay is never uploaded, so this is how its end is seen.
+        // The game's replay folder in its temp folder holds the lobby file while the match is on, and may go when it ends.
+        // It doesn't always, so the replay being written (OnMatchOver) is the usual sign; this is for a match without one.
         // Checked from disk, not the screen, so it costs the game nothing
         private static string LobbyFile => Path.Combine(LiveMonitor.BattleLobbyTempPathOverride ?? Path.GetTempPath(),
             "Heroes of the Storm", "TempWriteReplayP1", "replay.server.battlelobby");

@@ -1,10 +1,29 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Debug Ranks" />
+    <BuildType Name="Release" />
+  </Configurations>
   <Folder Name="/Heroes.ReplayParser/">
-    <Project Path="Heroes.ReplayParser/Heroes.ReplayParser/Heroes.ReplayParser.csproj" />
+    <Project Path="Heroes.ReplayParser/Heroes.ReplayParser/Heroes.ReplayParser.csproj">
+      <BuildType Solution="Debug Ranks|*" Project="Debug" />
+    </Project>
   </Folder>
-  <Project Path="Heroesprofile.Uploader.Common/Heroesprofile.Uploader.Common.csproj" />
-  <Project Path="Heroesprofile.Uploader.Desktop/Heroesprofile.Uploader.Desktop.csproj" />
-  <Project Path="Heroesprofile.Uploader.RankCapture/Heroesprofile.Uploader.RankCapture.csproj" />
-  <Project Path="Heroesprofile.Uploader.RankCapture.Tests/Heroesprofile.Uploader.RankCapture.Tests.csproj" />
-  <Project Path="Heroesprofile.Uploader.Tests/Heroesprofile.Uploader.Tests.csproj" />
+  <Project Path="Heroesprofile.Uploader.Common/Heroesprofile.Uploader.Common.csproj">
+    <BuildType Solution="Debug Ranks|*" Project="Debug" />
+  </Project>
+  <Project Path="Heroesprofile.Uploader.Desktop/Heroesprofile.Uploader.Desktop.csproj">
+    <BuildType Solution="Debug Ranks|*" Project="DebugRanks" />
+  </Project>
+  <Project Path="Heroesprofile.Uploader.RankCapture/Heroesprofile.Uploader.RankCapture.csproj">
+    <BuildType Solution="Debug Ranks|*" Project="Debug" />
+  </Project>
+  <Project Path="Heroesprofile.Uploader.RankCapture.Tests/Heroesprofile.Uploader.RankCapture.Tests.csproj">
+    <BuildType Solution="Debug Ranks|*" Project="Debug" />
+  </Project>
+  <!-- Tests the normal build, which has no overlay -->
+  <Project Path="Heroesprofile.Uploader.Tests/Heroesprofile.Uploader.Tests.csproj">
+    <BuildType Solution="Debug Ranks|*" Project="Debug" />
+    <Build Solution="Debug Ranks|*" Project="false" />
+  </Project>
 </Solution>

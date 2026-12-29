@@ -16,7 +16,7 @@ namespace Heroesprofile.Uploader.Desktop
         private static Manager _manager;
         private static bool _readRanks;
         private static Gui.OverlayController _overlay;
-        private static IDisposable _overlayHotkey;
+        private static Platform.OverlayHotkey _overlayHotkey;
 
         /// <summary>
         /// Starts or stops reading ranks: each game's lobby starts a capture, its first storm save (which
@@ -36,12 +36,12 @@ namespace Heroesprofile.Uploader.Desktop
         public static void SetShowOutline(bool show) => RankCapture.RankReader.ShowOutline = show;
 
         /// <summary>Puts the in-game overlay up while the game runs, or takes it down ("Show the in-game overlay").</summary>
-        public static void ApplyOverlay(Manager manager, AppConfig config, bool on)
+        public static void ApplyOverlay(Manager manager, Gui.ViewModels.OverlaySettings settings, bool on)
         {
             _manager = manager ?? _manager;
             if (on) {
-                _overlay ??= new Gui.OverlayController(config);
-                _overlay.Host.Show();
+                _overlay ??= new Gui.OverlayController(settings);
+                _overlay.Host.Show(asked: false);
             } else if (_overlay != null) {
                 _overlay.Dispose();
                 _overlay = null;
@@ -50,20 +50,24 @@ namespace Heroesprofile.Uploader.Desktop
         }
 
         /// <summary>The tray menu's and the hotkey's show/hide; the first time it also starts the overlay's reading.</summary>
-        public static void ToggleOverlay(AppConfig config)
+        public static void ToggleOverlay(Gui.ViewModels.OverlaySettings settings)
         {
             if (_overlay == null) {
-                ApplyOverlay(_manager, config, true);
+                ApplyOverlay(_manager, settings, true);
+                _overlay.Host.Show(asked: true);
                 return;
             }
             _overlay.Host.Toggle();
         }
 
-        /// <summary>Ctrl+Shift+O through the main window, once it has a native window (Windows).</summary>
-        public static void RegisterOverlayHotkey(AppConfig config, Avalonia.Controls.TopLevel window)
+        /// <summary>The show/hide keys through the main window, once it has a native window (Windows).</summary>
+        public static void RegisterOverlayHotkey(Gui.ViewModels.OverlaySettings settings, Avalonia.Controls.TopLevel window)
         {
             if (_overlayHotkey == null) {
-                _overlayHotkey = Gui.OverlayHost.RegisterHotkey(window, () => ToggleOverlay(config));
+                _overlayHotkey = Platform.OverlayHotkey.Create(window, () => ToggleOverlay(settings));
+                if (_overlayHotkey != null) {
+                    settings.StartHotkey(_overlayHotkey.Use);
+                }
             }
         }
 
@@ -81,6 +85,7 @@ namespace Heroesprofile.Uploader.Desktop
             if (!ranks && overlay == null) {
                 _manager.SetReaders(null, null, null);
                 _manager.SetPrematchReader(null);
+                _manager.SetReplayReaders(null, null);
                 return;
             }
             _manager.SetReaders(
@@ -103,6 +108,7 @@ namespace Heroesprofile.Uploader.Desktop
                     overlay?.OnReplayUploaded(replay, file);
                 });
             _manager.SetPrematchReader(overlay == null ? null : overlay.OnPrematch);
+            _manager.SetReplayReaders(overlay == null ? null : overlay.OnReplayWritten, overlay == null ? null : overlay.OnReplaySkipped);
         }
 #else
         public const bool IsAvailable = false;
@@ -115,7 +121,7 @@ namespace Heroesprofile.Uploader.Desktop
         {
         }
 
-        public static void ApplyOverlay(Manager manager, AppConfig config, bool on)
+        public static void ApplyOverlay(Manager manager, Gui.ViewModels.OverlaySettings settings, bool on)
         {
         }
 
@@ -123,11 +129,11 @@ namespace Heroesprofile.Uploader.Desktop
         {
         }
 
-        public static void ToggleOverlay(AppConfig config)
+        public static void ToggleOverlay(Gui.ViewModels.OverlaySettings settings)
         {
         }
 
-        public static void RegisterOverlayHotkey(AppConfig config, Avalonia.Controls.TopLevel window)
+        public static void RegisterOverlayHotkey(Gui.ViewModels.OverlaySettings settings, Avalonia.Controls.TopLevel window)
         {
         }
 #endif

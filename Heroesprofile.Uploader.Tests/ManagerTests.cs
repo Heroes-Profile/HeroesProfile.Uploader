@@ -367,4 +367,37 @@ public class ManagerTests
             dir.Delete(recursive: true);
         }
     }
+
+    private sealed class LeftEarlyAnalyzer : IAnalyzer
+    {
+        public int MinimumBuild { get; set; }
+
+        public Replay Analyze(ReplayFile file)
+        {
+            file.UploadStatus = file.Filename.StartsWith("left") ? UploadStatus.Incomplete : UploadStatus.InProgress;
+            return new Replay();
+        }
+
+        public string GetFingerprint(Replay replay) => "";
+    }
+
+    [Fact]
+    public async Task A_replay_is_told_of_as_its_written_and_again_when_its_not_for_the_site()
+    {
+        var folder = new FakeFolder { Replays = { "old.StormReplay" } };
+        var uploader = new CountingUploader();
+        var manager = new Manager(new NoStorage());
+        var written = new List<string>();
+        var skipped = new List<(string, UploadStatus)>();
+        manager.SetReplayReaders(written.Add, file => skipped.Add((file.Filename, file.UploadStatus)));
+
+        manager.Start(folder, new NoMonitor(), new LeftEarlyAnalyzer(), uploader, null!);
+        folder.Raise("left.StormReplay");
+        folder.Raise("played.StormReplay");
+        await WaitFor(() => uploader.Uploaded.Count == 2 && skipped.Count == 1);
+        manager.Stop();
+
+        Assert.Equal(new[] { "left.StormReplay", "played.StormReplay" }, written);
+        Assert.Equal(("left.StormReplay", UploadStatus.Incomplete), Assert.Single(skipped));
+    }
 }

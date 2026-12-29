@@ -1,0 +1,565 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    The in-game overlay's pieces, as the Figma design (page App) draws them and the site's redesign components do:
+    cards (PanelBox), chips (ToggleChip), the switcher (TabButton dark), skeletons (SkeletonBox). Included by
+    Views/OverlayPanel only, so the ov- classes don't reach the main window. Sizes are the design's, in its px.
+  -->
+
+  <!-- Text -->
+  <Style Selector="TextBlock.ov-head">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-note">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-name">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-title">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-value">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-value.good">
+    <Setter Property="Foreground" Value="{StaticResource OverlayGreenBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-value.bad">
+    <Setter Property="Foreground" Value="{StaticResource OverlayRedBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-value.typical">
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-you">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+
+  <!-- A card: level 1, 12 in, 10 round -->
+  <Style Selector="Border.ov-card">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl1Brush}" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <!-- A banner inside a card ("Your team picks 2 heroes"): level 3, 8 round -->
+  <Style Selector="Border.ov-banner">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+
+  <!-- Chips: level 3 with grey text, or tinted with their colour -->
+  <Style Selector="Border.ov-chip">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Border.ov-chip.small">
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Border.ov-chip TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip Path">
+    <Setter Property="Fill" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.plain">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.ov-chip.grey">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl4Brush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.teal">
+    <Setter Property="Background" Value="{StaticResource OverlayTealBgBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.teal TextBlock, Border.ov-chip.teal-text TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.teal Path, Border.ov-chip.teal-text Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.green">
+    <Setter Property="Background" Value="{StaticResource OverlayGreenBgBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.green TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayGreenBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.green Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayGreenBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.quest">
+    <Setter Property="Background" Value="{StaticResource OverlayQuestBgBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.quest TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayQuestBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.quest Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayQuestBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.red">
+    <Setter Property="Background" Value="{StaticResource OverlayRedBgBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.red TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayRedBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.red Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayRedBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.party">
+    <Setter Property="Background" Value="{StaticResource OverlayPartyBgBrush}" />
+  </Style>
+  <Style Selector="Border.ov-chip.party TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayPartyBrush}" />
+    <Setter Property="FontSize" Value="10" />
+  </Style>
+  <Style Selector="Border.ov-chip.party Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayPartyBrush}" />
+  </Style>
+
+  <!-- The body's scroll bar, when a tab is taller than the panel: a thin level 4 thumb at the edge, no arrows or track -->
+  <Style Selector="ScrollViewer.ov-body ScrollBar:vertical">
+    <Setter Property="Width" Value="4" />
+    <Setter Property="MinWidth" Value="0" />
+    <!-- Over the body's margin, so showing it doesn't narrow the cards -->
+    <Setter Property="Margin" Value="-4,0,0,0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True"
+               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+               Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}">
+          <Thumb Name="thumb" MinHeight="24">
+            <Thumb.Template>
+              <ControlTemplate><Border Background="{StaticResource OverlayLvl4Brush}" CornerRadius="2" /></ControlTemplate>
+            </Thumb.Template>
+          </Thumb>
+        </Track>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Player rows: Loading's with a line between, In match's with your own on level 3 -->
+  <Style Selector="Border.ov-row">
+    <Setter Property="BorderBrush" Value="{StaticResource OverlayRowLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="ItemsControl.ov-rows ContentPresenter:nth-last-child(1) > Border.ov-row">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Border.ov-match-row">
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Border.ov-match-row.you">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+  <Style Selector="Border.ov-match-row.you TextBlock.ov-note">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+
+  <!-- After: the scoreboard's rows, and a standout's icon -->
+  <Style Selector="Border.ov-score-row">
+    <Setter Property="Padding" Value="4,2,6,2" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Border.ov-score-row.you">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-kda">
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="Border.ov-score-row.you TextBlock.ov-kda">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="Path.ov-standout">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Stretch" Value="Uniform" />
+  </Style>
+
+  <!-- A talent's tooltip: level 4, 12 in, 10 round -->
+  <Style Selector="ToolTip.ov-talent">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl4Brush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="FontFamily" Value="{StaticResource OverlayFont}" />
+    <Setter Property="MaxWidth" Value="320" />
+  </Style>
+
+  <!-- Skeletons: level 3 blocks while a card loads (SkeletonBox: lines 4 round) -->
+  <Style Selector="Border.ov-skel">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Height" Value="10" />
+  </Style>
+
+  <!-- On your own row, which is level 3 itself -->
+  <Style Selector="Border.ov-match-row.you Border.ov-skel">
+    <Setter Property="Background" Value="{StaticResource OverlaySubtextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+
+  <!-- Buttons: no theme chrome of their own -->
+  <Style Selector="Button.ov-icon-btn, Button.ov-stage, Button.ov-switch-item, Button.ov-signin, Button.ov-link, Button.ov-code, Button.ov-wide">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ov-icon-btn:pointerover /template/ ContentPresenter, Button.ov-stage:pointerover /template/ ContentPresenter, Button.ov-switch-item:pointerover /template/ ContentPresenter, Button.ov-link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.ov-icon-btn:pressed, Button.ov-stage:pressed, Button.ov-switch-item:pressed, Button.ov-signin:pressed, Button.ov-link:pressed, Button.ov-code:pressed, Button.ov-wide:pressed">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+
+  <!-- The title bar's 26px buttons with a 12px icon -->
+  <Style Selector="Button.ov-icon-btn">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="7" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <!-- At most 12 x 12, centred: a flat icon (minimize) stays a centred line -->
+  <Style Selector="Button.ov-icon-btn Path">
+    <Setter Property="Fill" Value="{StaticResource OverlaySubtextBrush}" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="MaxWidth" Value="12" />
+    <Setter Property="MaxHeight" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ov-icon-btn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+  <Style Selector="Button.ov-icon-btn:pointerover Path, Button.ov-icon-btn.on Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+
+  <!-- The five stage tabs: a 3px bar over a 10px label; the shown one teal and white -->
+  <Style Selector="Button.ov-stage">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.ov-stage Border.bar">
+    <Setter Property="Height" Value="3" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+  <Style Selector="Button.ov-stage TextBlock">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="Button.ov-stage:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="Button.ov-stage.active Border.bar">
+    <Setter Property="Background" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="Button.ov-stage.active TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <!-- A stage the game mode doesn't have (the draft in Quick Match) -->
+  <Style Selector="Button.ov-stage:disabled">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="Button.ov-stage:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- The switcher (Win rate / Most picked / Most banned, Pick / Ban): level 3, the picked item teal -->
+  <Style Selector="Border.ov-switch">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Border.ov-switch.small">
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Button.ov-switch-item">
+    <Setter Property="Padding" Value="0,5" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+  <Style Selector="Border.ov-switch.small Button.ov-switch-item">
+    <Setter Property="Padding" Value="10,3" />
+  </Style>
+  <Style Selector="Button.ov-switch-item:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="Button.ov-switch-item.active /template/ ContentPresenter, Button.ov-switch-item.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="Button.ov-switch-item.active">
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+
+  <!-- Sign in with Battle.net: the site's blue -->
+  <Style Selector="Button.ov-signin">
+    <Setter Property="Background" Value="{StaticResource OverlayBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ov-signin:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayBlueHoverBrush}" />
+  </Style>
+  <Style Selector="Button.ov-signin Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+
+  <!-- Menu: a square for each of your last games -->
+  <Style Selector="Border.ov-form">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="Border.ov-form.lost">
+    <Setter Property="Background" Value="{StaticResource OverlayRedBrush}" />
+  </Style>
+  <Style Selector="Border.ov-form TextBlock">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- After's wide link to the match -->
+  <Style Selector="Button.ov-wide">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{StaticResource OverlayLvl2Brush}" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTealBrush}" />
+    <Setter Property="Padding" Value="0,8" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.ov-wide:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+  <Style Selector="Button.ov-wide Path">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{StaticResource OverlayTealBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A build's in-game code, copied on a click -->
+  <Style Selector="Button.ov-code">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.ov-code:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl4Brush}" />
+  </Style>
+  <Style Selector="Button.ov-code Path">
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{StaticResource OverlaySubtextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A teal text link ("Open full match on Heroes Profile", "View all") -->
+  <Style Selector="Button.ov-link">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTealBrush}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.ov-link:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource OverlayGreenBrush}" />
+  </Style>
+
+  <!-- Settings: a 12px label, the switches with theirs, the hotkey and the opacity -->
+  <Style Selector="TextBlock.ov-setting">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.ov-switch.small Button.ov-setting-item">
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+  <Style Selector="ToggleButton.ov-toggle">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="*,Auto" Background="Transparent">
+          <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" TextBlock.TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+          <Border Grid.Column="1" Name="track" Width="34" Height="20" CornerRadius="10" Background="{StaticResource OverlayLvl4Brush}">
+            <Ellipse Name="knob" Width="14" Height="14" Margin="3" HorizontalAlignment="Left" Fill="{StaticResource OverlaySubtextBrush}" />
+          </Border>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.ov-toggle:checked /template/ Border#track">
+    <Setter Property="Background" Value="{StaticResource OverlayTealBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.ov-toggle:checked /template/ Ellipse#knob">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Fill" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="Button.ov-hotkey">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource OverlayLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource OverlayTextBrush}" />
+  </Style>
+  <Style Selector="Button.ov-hotkey:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl4Brush}" />
+  </Style>
+  <Style Selector="Button.ov-code.ov-language">
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Button.ov-code.ov-language Path">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+  </Style>
+  <Style Selector="Slider.ov-slider">
+    <Setter Property="Height" Value="14" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="SmallChange" Value="5" />
+    <Setter Property="LargeChange" Value="10" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Height="4" CornerRadius="2" Background="{StaticResource OverlayLvl4Brush}" VerticalAlignment="Center" />
+          <Track Name="PART_Track" Orientation="Horizontal" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_DecreaseButton" Focusable="False">
+                <RepeatButton.Template>
+                  <ControlTemplate>
+                    <Panel Background="Transparent"><Border Height="4" CornerRadius="2" Background="{StaticResource OverlayTealBrush}" VerticalAlignment="Center" /></Panel>
+                  </ControlTemplate>
+                </RepeatButton.Template>
+              </RepeatButton>
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_IncreaseButton" Focusable="False">
+                <RepeatButton.Template>
+                  <ControlTemplate><Panel Background="Transparent" /></ControlTemplate>
+                </RepeatButton.Template>
+              </RepeatButton>
+            </Track.IncreaseButton>
+            <Thumb Name="thumb" Width="12" Height="12">
+              <Thumb.Template>
+                <ControlTemplate><Ellipse Width="12" Height="12" Fill="{StaticResource OverlayTextBrush}" /></ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- A notice in place of a tab: a title and a line or two under it -->
+  <Style Selector="TextBlock.ov-notice">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.ov-notice-text">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="17" />
+  </Style>
+
+  <!-- Over the game: 10 in a card, 12px rows -->
+  <Style Selector="Border.ov-card.compact">
+    <Setter Property="Padding" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.ov-row-name, TextBlock.ov-row-value">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.ov-tiny">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.ov-row-value.good">
+    <Setter Property="Foreground" Value="{StaticResource OverlayGreenBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-row-value.bad">
+    <Setter Property="Foreground" Value="{StaticResource OverlayRedBrush}" />
+  </Style>
+  <Style Selector="TextBlock.ov-row-value.none">
+    <Setter Property="Foreground" Value="{StaticResource OverlaySubtextDisabledBrush}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Border.ov-compact-row">
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Border.ov-compact-row.you">
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+  </Style>
+
+  <!-- An empty state's round icon: 52 across, level 3, a 22px teal icon -->
+  <Style Selector="Border.ov-empty-icon">
+    <Setter Property="Width" Value="52" />
+    <Setter Property="Height" Value="52" />
+    <Setter Property="CornerRadius" Value="26" />
+    <Setter Property="Background" Value="{StaticResource OverlayLvl3Brush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <!-- At most 22 x 22, centred, whatever the icon's shape -->
+  <Style Selector="Border.ov-empty-icon Path">
+    <Setter Property="MaxWidth" Value="22" />
+    <Setter Property="MaxHeight" Value="22" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Fill" Value="{StaticResource OverlayTealBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.ov-empty-icon.quest Path">
+    <Setter Property="Fill" Value="{StaticResource OverlayQuestBrush}" />
+  </Style>
+  <Style Selector="Border.ov-empty-icon.grey Path">
+    <Setter Property="Fill" Value="{StaticResource OverlaySubtextBrush}" />
+  </Style>
+</Styles>

@@ -30,7 +30,8 @@
     CI builds) the app signs nothing.
   -->
   <ItemGroup Condition="'$(UploaderSigningKey)' != ''">
-    <AssemblyMetadata Include="UploaderSigningVersion" Value="$(Version)" />
+    <AssemblyMetadata Include="UploaderSigningVersion" Value="$(Version)" Condition="'$(UploaderSigningVersion)' == ''" />
+    <AssemblyMetadata Include="UploaderSigningVersion" Value="$(UploaderSigningVersion)" Condition="'$(UploaderSigningVersion)' != ''" />
     <AssemblyMetadata Include="UploaderSigningKey" Value="$(UploaderSigningKey)" />
   </ItemGroup>
 
@@ -44,7 +45,24 @@
     none of that project is referenced or shipped. Built for Windows (-r win-*, or no RID on a Windows machine)
     it targets Windows so it gets Windows' own capture and text reading; built for Linux or macOS it stays on
     plain net10.0 and uses RankCapture's X11/Tesseract or macOS-helper parts.
+
+    Visual Studio's "Debug Ranks" (this project's DebugRanks) is Debug with that switched on. Its lock file goes in
+    obj, so running it doesn't change the committed one, which is the normal build's.
   -->
+  <PropertyGroup>
+    <Configurations>Debug;Release;DebugRanks</Configurations>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'DebugRanks'">
+    <IncludeRankCapture>true</IncludeRankCapture>
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+    <DebugSymbols>true</DebugSymbols>
+    <Optimize>false</Optimize>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)\obj\packages.ranks.lock.json</NuGetLockFilePath>
+    <!-- Not a secret: the key for a local site with RANKS_SIGNING_SECRET=local-overlay-test, as the overlay's
+         endpoints only answer signed requests. HMAC-SHA256 of the version below; no other site takes it. -->
+    <UploaderSigningVersion>3.0.0</UploaderSigningVersion>
+    <UploaderSigningKey>a0751d5f4a1e256a9a926e22f505481edc0444bbd2a7d503f9b4181c75ddc4e4</UploaderSigningKey>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(IncludeRankCapture)' == 'true'">
     <DefineConstants>$(DefineConstants);RANK_CAPTURE</DefineConstants>
     <RankCaptureForWindows Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">true</RankCaptureForWindows>
@@ -55,6 +73,10 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(IncludeRankCapture)' == 'true'">
     <ProjectReference Include="..\Heroesprofile.Uploader.RankCapture\Heroesprofile.Uploader.RankCapture.csproj" />
+  </ItemGroup>
+  <!-- The other projects have no DebugRanks: their Debug, which talks to the local site too -->
+  <ItemGroup Condition="'$(Configuration)' == 'DebugRanks'">
+    <ProjectReference Update="@(ProjectReference)" SetConfiguration="Configuration=Debug" />
   </ItemGroup>
 
   <ItemGroup>

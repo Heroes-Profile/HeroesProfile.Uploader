@@ -300,7 +300,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             // Common.Uploader, spelled out - see RunCommand for why the plain name resolves wrong here.
             RankReading.SetShowOutline(Config.ShowCaptureOutline);
             RankReading.Apply(Manager, Config.ReadRanks);
-            RankReading.ApplyOverlay(Manager, Config, Config.ShowOverlay);
+            RankReading.ApplyOverlay(Manager, Overlay, Config.ShowOverlay);
             Manager.Start(SettledMonitor.ForPlatform(Platform), new LiveMonitor(), new Analyzer(), new Common.Uploader(), new LiveProcessor(Manager.PreMatchPage, Manager.Twitch));
 
             RefreshStatus();
@@ -486,41 +486,55 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// <summary>The header's overlay button: only the Ranks build has the overlay.</summary>
         public bool SupportsOverlay => RankReading.IsAvailable;
 
-        /// <summary>Shows the overlay again after its × (or hides it), as Ctrl+Shift+O and the tray menu do.</summary>
+        /// <summary>Shows the overlay again after its × (or hides it), as its hotkey and the tray menu do.</summary>
         [RelayCommand]
-        private void ToggleOverlay() => RankReading.ToggleOverlay(Config);
+        private void ToggleOverlay() => RankReading.ToggleOverlay(Overlay);
 
         /// <summary>Settings' "Show the in-game overlay" (Ranks build only) - takes effect straight away.</summary>
         public void ApplyShowOverlay(bool on)
         {
             Config.ShowOverlay = on;
-            RankReading.ApplyOverlay(Manager, Config, on);
+            RankReading.ApplyOverlay(Manager, Overlay, on);
             _log.Info($"In-game overlay {(on ? "on" : "off")}");
         }
 
-        /// <summary>Settings' overlay style: docked beside the game, or over it.</summary>
-        public void ApplyOverlayStyle(string style)
+        private OverlaySettings _overlay;
+
+        /// <summary>The overlay's options, for its own Settings and this app's.</summary>
+        public OverlaySettings Overlay => _overlay ??= new OverlaySettings(Config, SaveConfigSoon) {
+            SignInWith = SignInAsync,
+            SignOutWith = SignOutAsync,
+        };
+
+        private DispatcherTimer _saveSoon;
+
+        // Dragging the opacity changes it many times a second: saved once it's still
+        private void SaveConfigSoon()
         {
-            Config.OverlayStyle = style;
-            if (Config.ShowOverlay) {
-                RankReading.ApplyOverlay(Manager, Config, false);
-                RankReading.ApplyOverlay(Manager, Config, true);
+            if (_saveSoon == null) {
+                _saveSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                _saveSoon.Tick += (_, _) => {
+                    _saveSoon.Stop();
+                    SaveConfigQuietly();
+                };
             }
+            _saveSoon.Stop();
+            _saveSoon.Start();
         }
 
-        /// <summary>The overlay's Battle.net sign-in; the signed-in BattleTag, or null when it didn't happen.</summary>
-        public async Task<string> SignInAsync()
+        /// <summary>The overlay's Battle.net sign-in; cancelled or failed, who's signed in stays as it was.</summary>
+        public async Task SignInAsync()
         {
             var result = await BattlenetSignIn.RunAsync(new OverlayApi(() => null), CancellationToken.None);
             if (result is not var (token, battleTag)) {
-                return Config.OverlayToken == null ? null : Config.OverlayBattleTag;
+                return;
             }
             Config.OverlayToken = token;
             Config.OverlayBattleTag = battleTag;
+            Overlay.SignedInAs = battleTag;
             SaveConfigQuietly();
             RankReading.OverlaySignedInChanged();
             _log.Info("Overlay: signed in with Battle.net");
-            return battleTag;
         }
 
         public async Task SignOutAsync()
@@ -528,6 +542,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             var token = Config.OverlayToken;
             Config.OverlayToken = null;
             Config.OverlayBattleTag = null;
+            Overlay.SignedInAs = null;
             SaveConfigQuietly();
             RankReading.OverlaySignedInChanged();
             if (token != null) {
@@ -630,7 +645,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         [RelayCommand]
         private void ReportIssue() => OpenUrl("https://github.com/Heroes-Profile/HeroesProfile.Uploader/issues/new");
 
-        private static void OpenUrl(string url)
+        internal static void OpenUrl(string url)
         {
             try {
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });

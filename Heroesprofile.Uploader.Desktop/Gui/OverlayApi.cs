@@ -59,21 +59,37 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         public Task<JObject> PrematchAsync(int prematchId, CancellationToken stop) =>
             SendAsync(HttpMethod.Get, $"prematch/{prematchId}", null, stop);
 
+        /// <summary>The lobby's players on the hero each is playing: games, win rate, main or new on it.</summary>
+        public Task<JObject> PrematchHeroesAsync(int prematchId, string gameType, object players, CancellationToken stop) =>
+            SendAsync(HttpMethod.Post, $"prematch/{prematchId}/heroes", new { game_type = gameType, players }, stop);
+
+        /// <summary>Who in the lobby partied together in recent games.</summary>
+        public Task<JObject> PrematchPartiesAsync(int prematchId, CancellationToken stop) =>
+            SendAsync(HttpMethod.Get, $"prematch/{prematchId}/parties", null, stop);
+
         public Task<JObject> MatchAsync(int replayId, CancellationToken stop) =>
             SendAsync(HttpMethod.Get, $"match/{replayId}", null, stop);
 
-        public Task<JObject> TalentsAsync(string hero, string map, CancellationToken stop) =>
-            SendAsync(HttpMethod.Get, $"talents?hero={Uri.EscapeDataString(hero)}&game_map={Uri.EscapeDataString(map)}&game_type=sl", null, stop);
+        /// <summary>The signed-in player's side of a finished match: MMR, rank progress, talents, usual stats; null signed out.</summary>
+        public Task<JObject> MyMatchAsync(int replayId, string gameLocale, CancellationToken stop) =>
+            string.IsNullOrEmpty(_token()) ? Task.FromResult<JObject>(null)
+                : SendAsync(HttpMethod.Get, $"me/match/{replayId}?locale={Uri.EscapeDataString(gameLocale)}", null, stop);
 
-        /// <summary>The signed-in player's heroes on the map; null signed out.</summary>
+        /// <summary>A hero's top builds on a map, their talents named in the game's language.</summary>
+        public Task<JObject> TalentsAsync(string hero, string map, string gameType, string gameLocale, CancellationToken stop) =>
+            SendAsync(HttpMethod.Get, $"talents?hero={Uri.EscapeDataString(hero)}&game_map={Uri.EscapeDataString(map)}&game_type={gameType}&locale={Uri.EscapeDataString(gameLocale)}", null, stop);
+
+        /// <summary>The signed-in player's Storm League record on the map, and on each hero; null signed out.</summary>
         public Task<JObject> MyMapAsync(string map, CancellationToken stop) =>
             string.IsNullOrEmpty(_token()) ? Task.FromResult<JObject>(null) : SendAsync(HttpMethod.Get, "me/map?game_map=" + Uri.EscapeDataString(map), null, stop);
 
-        /// <summary>The signed-in player's Storm League heroes; null signed out.</summary>
-        /// <param name="gameType">The site's code for the mode (qm, sl, ar...), or null for every mode.</param>
-        public Task<JObject> MyHeroesAsync(string gameType, CancellationToken stop) =>
-            string.IsNullOrEmpty(_token()) ? Task.FromResult<JObject>(null)
-                : SendAsync(HttpMethod.Get, "me/heroes" + (gameType == null ? "" : "?game_type=" + gameType), null, stop);
+        /// <summary>The signed-in player in a mode (qm, sl, ar): MMR, last games, best heroes; null signed out.</summary>
+        public Task<JObject> MySummaryAsync(string gameType, CancellationToken stop) =>
+            string.IsNullOrEmpty(_token()) ? Task.FromResult<JObject>(null) : SendAsync(HttpMethod.Get, "me/summary?game_type=" + gameType, null, stop);
+
+        /// <summary>The current patch's heroes in a mode: by win rate, most picked, most banned.</summary>
+        public Task<JObject> MetaAsync(string gameType, CancellationToken stop) =>
+            SendAsync(HttpMethod.Get, "meta?game_type=" + gameType, null, stop);
 
         /// <summary>The sign-in's one-time code and PKCE verifier for a token (UploaderSignIn).</summary>
         public Task<JObject> TokenAsync(string code, string verifier, CancellationToken stop) =>

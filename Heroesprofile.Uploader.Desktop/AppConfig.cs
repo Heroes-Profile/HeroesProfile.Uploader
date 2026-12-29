@@ -230,6 +230,26 @@ namespace Heroesprofile.Uploader.Desktop
         /// </summary>
         public string OverlayStyle { get; set; } = "Docked";
 
+        /// <summary>How solid the overlay is over the game, 0.2 to 1.</summary>
+        public double OverlayOpacity { get; set; } = 0.9;
+
+        private double _overlayScale = 1;
+
+        /// <summary>The overlay's size, in any position: one of <see cref="UiScales"/>, drawn at it as the main window is; others load as 1.</summary>
+        public double OverlayScale
+        {
+            get => _overlayScale;
+            set => _overlayScale = Array.IndexOf(UiScales, value) >= 0 ? value : 1;
+        }
+
+        /// <summary>The keys that show or hide the overlay (Windows), as Gui/HotkeyCombo writes them.</summary>
+        public string OverlayHotkey { get; set; } = "Ctrl+Shift+O";
+
+        /// <summary>What the overlay shows: pick and ban suggestions, the players on the loading screen, builds for your hero.</summary>
+        public bool OverlayShowSuggestions { get; set; } = true;
+        public bool OverlayShowScouting { get; set; } = true;
+        public bool OverlayShowBuilds { get; set; } = true;
+
         /// <summary>
         /// The overlay's Battle.net sign-in token (uploader/overlay/token), in plain text in memory only; stored like
         /// <see cref="TwitchUploaderKey"/>. Null when signed out.
@@ -244,11 +264,25 @@ namespace Heroesprofile.Uploader.Desktop
             set => OverlayToken = Platforms.Current.UnprotectSecret(value);
         }
 
-        /// <summary>Debug builds: a versus A.I. game's lobby is your latest real game's ten players (OverlayTesting).</summary>
+        /// <summary>
+        /// Whether the overlay's versus A.I. test options below count: with "Allow beta updates" on, and in debug builds.
+        /// </summary>
+        [JsonIgnore]
+        public bool OverlayTesting =>
+#if DEBUG
+            true;
+#else
+            AllowPreReleases;
+#endif
+
+        /// <summary>Testing: a versus A.I. game's lobby is your latest real game's ten players (OverlayTesting).</summary>
         public bool OverlayTestPlayers { get; set; }
 
-        /// <summary>Debug builds: with Versus A.I. picked, your latest Storm League draft plays back on the overlay.</summary>
+        /// <summary>Testing: versus A.I. acts as Storm League, with your latest draft there played back on the overlay.</summary>
         public bool OverlayTestDraft { get; set; }
+
+        /// <summary>Testing: versus A.I. acts as Quick Match. Settings keep this and OverlayTestDraft from both being on.</summary>
+        public bool OverlayTestQuickMatch { get; set; }
 
         /// <summary>Who's signed in, for Settings' "Signed in as ..." and finding their slot in the draft.</summary>
         public string OverlayBattleTag { get; set; }
@@ -263,6 +297,9 @@ namespace Heroesprofile.Uploader.Desktop
         /// compose every frame of it, which adds mouse lag. Kept on screen, so where there's no room beside it, it's over it.
         /// </summary>
         public double OverlayDockX { get; set; } = 1.005;
+
+        /// <summary>The overlay's pin: on, its panel stays where it is (the title bar doesn't drag it).</summary>
+        public bool OverlayPinned { get; set; }
         public double OverlayDockY { get; set; } = 0.25;
 
         public static string ConfigPath => Path.Combine(Platforms.Current.ConfigDir, "config.json");

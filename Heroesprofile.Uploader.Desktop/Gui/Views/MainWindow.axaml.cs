@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
@@ -336,9 +337,20 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             }
             ViewModel.Config.Language = code == "" ? null : code;
             ViewModel.SaveConfig();
-            if ((code == "" ? Languages.FromSystem() : code) != Language && await AskToRestartForLanguageAsync(this)) {
+            if (IsNewLanguage(code) && await AskToRestartForLanguageAsync(this)) {
                 RestartApp();
             }
+        }
+
+        private static bool IsNewLanguage(string code) => (code == "" ? Languages.FromSystem() : code) != Language;
+
+        /// <summary>Picked in the overlay's Settings: this window comes up only when there's a restart to ask about.</summary>
+        internal Task PickLanguageFromOverlayAsync(string code)
+        {
+            if (IsNewLanguage(code)) {
+                RestoreFromTray();
+            }
+            return PickLanguageAsync(code);
         }
 
         /// <summary>
@@ -367,6 +379,10 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         /// <summary>The tray icon's "Quit" item.</summary>
         public void QuitForReal()
         {
+            // Not set yet when it was started to the tray and never opened, and it's this one closing that quits
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
+                desktop.MainWindow = this;
+            }
             Close();
         }
     }

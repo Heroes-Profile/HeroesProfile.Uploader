@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Heroesprofile.Uploader.Common;
+using Heroesprofile.Uploader.Desktop.Gui.ViewModels;
 using Heroesprofile.Uploader.Desktop.Localization;
 using Newtonsoft.Json;
 using Xunit;
@@ -108,6 +109,22 @@ public class LanguageShownTests
         finally {
             Loc.Use("en", null);
         }
+    }
+
+    [Fact]
+    public void Ranks_show_in_the_language_and_keep_their_division()
+    {
+        try {
+            Languages.Apply("de");
+
+            Assert.Equal("Diamant 4", OverlayViewModel.TierName("Diamond 4"));
+            Assert.Equal("Meister", OverlayViewModel.TierName("Master"));
+            Assert.Equal("", OverlayViewModel.TierName(null));
+        }
+        finally {
+            Loc.Use("en", null);
+        }
+        Assert.Equal("Diamond 4", OverlayViewModel.TierName("Diamond 4"));
     }
 
     [Fact]

@@ -8,15 +8,14 @@ using Heroesprofile.Uploader.Desktop.Platform;
 using Heroesprofile.Uploader.RankCapture;
 using NLog;
 using System;
-using System.Runtime.InteropServices;
 
 namespace Heroesprofile.Uploader.Desktop.Gui
 {
     /// <summary>
     /// Shows the in-game overlay (Ranks build): keeps its window with the game's window - docked against it, or over it
     /// with clicks passing through but for the panel (Platform/OverlayClickThrough) - and remembers where the player put
-    /// the panel, as a fraction of the game window. Hidden while the game isn't up. Shown and hidden from the tray, or
-    /// with Ctrl+Shift+O on Windows.
+    /// the panel, as a fraction of the game window. When it's up is <see cref="OverlayPresence"/>'s to say: with the
+    /// game, and on its own when it's asked for without one, or the game is in exclusive fullscreen.
     /// </summary>
     internal sealed class OverlayHost : IDisposable
     {
@@ -25,118 +24,197 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         // How often the window follows the game's: moving the game's window is rare, so this needn't be quick
         private static readonly TimeSpan Follow = TimeSpan.FromMilliseconds(250);
 
+        private readonly OverlaySettings _settings;
         private readonly AppConfig _config;
+        private readonly OverlayPresence _presence = new OverlayPresence();
         private readonly DispatcherTimer _timer;
         private OverlayWindow _window;
         private IDisposable _clickThrough;
         private GameWindow.Area? _area;
+        private bool _fullscreen;
+        private bool _noClickThrough;
         private bool _placing;
+        private bool _placedAway;
+        private string _logged;
 
-        public OverlayViewModel ViewModel { get; } = new OverlayViewModel();
+        public OverlayViewModel ViewModel { get; }
 
-        /// <summary>The player wants it up (it still only shows while the game is).</summary>
-        public bool Wanted { get; private set; }
-
-        public OverlayHost(AppConfig config)
+        public OverlayHost(OverlaySettings settings)
         {
-            _config = config;
-            ViewModel.HideRequested += (_, _) => Hide();
+            _settings = settings;
+            _config = settings.Config;
+            ViewModel = new OverlayViewModel(settings);
+            ViewModel.HideRequested += (_, _) => Do(_presence.Close);
+            ViewModel.CollapseRequested += (_, _) => Do(() => _presence.Hide(OverGame));
+            ViewModel.ExpandRequested += (_, _) => Do(() => _presence.Show(asked: false));
+            _settings.PropertyChanged += Settings_Changed;
             _timer = new DispatcherTimer(Follow, DispatcherPriority.Background, (_, _) => FollowGame());
+            _timer.Stop();
         }
 
-        public void Show()
+        private bool OverGame => _window?.OverGame == true;
+
+        /// <param name="asked">By hand, so it shows without the game too, waiting for it.</param>
+        public void Show(bool asked) => Do(() => _presence.Show(asked));
+
+        /// <summary>Out of the way for the match ("Hide automatically when a match starts"), back with <see cref="Resume"/>.</summary>
+        public void Suspend() => Do(() => _presence.Suspend(OverGame));
+
+        public void Resume() => Do(_presence.Resume);
+
+        public void Toggle() => Do(() => _presence.Toggle(_window?.IsVisible == true, OverGame));
+
+        private void Do(Action change)
         {
-            Wanted = true;
-            _timer.Start();
+            change();
+            _timer.IsEnabled = _presence.Wanted;
             FollowGame();
         }
 
-        public void Hide()
+        // Docked or over the game: the window is made again the new way. After the click that changed it, as that may be in
+        // the window itself
+        private void Settings_Changed(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            Wanted = false;
-            _timer.Stop();
-            _window?.Hide();
-        }
-
-        /// <summary>Out of the way for the match ("Hide the overlay when the match starts"), back with <see cref="Resume"/>.</summary>
-        public void Suspend()
-        {
-            _timer.Stop();
-            _window?.Hide();
-        }
-
-        public void Resume()
-        {
-            if (Wanted) {
-                _timer.Start();
-                FollowGame();
-            }
-        }
-
-        public void Toggle()
-        {
-            if (Wanted) {
-                Hide();
-            } else {
-                Show();
-            }
-        }
-
-        /// <summary>The style changed in Settings: the window is made again the new way.</summary>
-        public void RestyleWindow()
-        {
-            CloseWindow();
-            if (Wanted) {
-                FollowGame();
+            if (e.PropertyName == nameof(OverlaySettings.Scale)) {
+                // Once it's laid out at the new size
+                Dispatcher.UIThread.Post(() => {
+                    _placedAway = false;
+                    Do(() => { });
+                }, DispatcherPriority.Background);
+            } else if (e.PropertyName == nameof(OverlaySettings.OverGame)) {
+                Dispatcher.UIThread.Post(() => {
+                    _noClickThrough = false;
+                    Do(_presence.Expand);
+                });
             }
         }
 
         private void FollowGame()
         {
-            var area = GameWindow.Find();
-            if (area == null) {
+            var game = _presence.Wanted ? GameWindow.Look() : default;
+            // In front it can be told; minimized or behind, it's still what it was
+            _fullscreen = game.Running && (game.Fullscreen ?? _fullscreen);
+            var where = _presence.Where(game.Running, game.Area != null, _fullscreen, () => ScreenWithout(game.Area) != null);
+            LogState(game, where);
+            if (where == OverlayPresence.Place.Nowhere) {
                 if (_window?.IsVisible == true) {
-                    _log.Debug("Overlay: game window gone - hiding");
+                    _log.Debug("Overlay: hiding");
                 }
                 _window?.Hide();
                 return;
             }
-            if (_area != area) {
-                _log.Debug($"Overlay: game window at {area.Value.X},{area.Value.Y} {area.Value.Width}x{area.Value.Height}{(area.Value.InPoints ? " (points)" : "")}, {(_window?.OverGame == true ? "over the game" : "docked")}");
+            ViewModel.Game = _fullscreen ? OverlayViewModel.GameState.Fullscreen
+                : game.Running ? OverlayViewModel.GameState.Ready : OverlayViewModel.GameState.NotFound;
+
+            var area = where == OverlayPresence.Place.WithGame ? game.Area : null;
+            var overGame = area != null && _settings.OverGame && !_noClickThrough;
+            if (area != null && _area != area) {
+                _log.Debug($"Overlay: game window at {area.Value.X},{area.Value.Y} {area.Value.Width}x{area.Value.Height}{(area.Value.InPoints ? " (points)" : "")}, {(overGame ? "over the game" : "docked")}");
+            }
+            if (area != null) {
+                _placedAway = false;
             }
             _area = area;
-            EnsureWindow();
-            Place(area.Value);
+            EnsureWindow(overGame);
+            ViewModel.Collapsed = _presence.Collapsed;
+            PlaceNow(game.Area);
             if (!_window.IsVisible) {
                 _window.Show();
-                Place(area.Value);
+                // Its size is known now
+                _placedAway = false;
+                PlaceNow(game.Area);
             }
         }
 
-        private void EnsureWindow()
+        // Why it's up, or not: once per change, as this runs four times a second
+        private void LogState(GameWindow.State game, OverlayPresence.Place where)
         {
-            if (_window != null) {
+            var state = $"game {(!_presence.Wanted ? "not looked for" : !game.Running ? "not running" : game.Area == null ? "minimized" : "on screen")}"
+                + $", fullscreen {(game.Fullscreen is bool now ? now ? "yes" : "no" : $"unknown (taken as {(_fullscreen ? "yes" : "no")})")}"
+                + $"; wanted {_presence.Wanted}, pill {_presence.Collapsed}, showing {_presence.Showing} -> {where}";
+            if (state != _logged) {
+                _logged = state;
+                _log.Debug($"Overlay: {state}");
+            }
+        }
+
+        private void PlaceNow(GameWindow.Area? game)
+        {
+            if (_area is GameWindow.Area area) {
+                Place(area);
+            } else if (!_placedAway) {
+                PlaceAway(game);
+            }
+        }
+
+        // A screen to be on while the game has its own to itself; null when there's only the game's
+        private Avalonia.Platform.Screen ScreenWithout(GameWindow.Area? game)
+        {
+            EnsureWindow(false);
+            var gameScreen = game is GameWindow.Area area ? _window.Screens.ScreenFromPoint(OnScreen(area).Area.Center) : null;
+            foreach (var screen in _window.Screens.All) {
+                if (gameScreen == null || screen.Bounds != gameScreen.Bounds) {
+                    return screen;
+                }
+            }
+            return null;
+        }
+
+        // No game to be beside: at the right of the screen, once, so it can be moved from there
+        private void PlaceAway(GameWindow.Area? game)
+        {
+            var screen = (game == null ? _window.Screens.Primary : null) ?? ScreenWithout(game) ?? _window.Screens.Primary;
+            if (screen == null) {
                 return;
             }
-            _window = new OverlayWindow { DataContext = ViewModel };
-            var overGame = string.Equals(_config.OverlayStyle, "Over", StringComparison.OrdinalIgnoreCase);
-            _window.SetOverGame(overGame);
-            _window.PanelMoved += (_, _) => RememberPanel();
-            _window.PositionChanged += (_, _) => {
-                if (!_placing && !_window.OverGame) {
+            var room = screen.WorkingArea;
+            _window.LimitHeight(room.Height / screen.Scaling);
+            var size = _window.PanelControl.Bounds.Size;
+            _placing = true;
+            try {
+                _window.Position = new PixelPoint(
+                    Math.Max(room.X, room.Right - (int)((size.Width + 24) * screen.Scaling)),
+                    Math.Max(room.Y, room.Y + (room.Height - (int)(size.Height * screen.Scaling)) / 2));
+            }
+            finally {
+                _placing = false;
+            }
+            _placedAway = true;
+        }
+
+        private void EnsureWindow(bool overGame)
+        {
+            if (_window != null) {
+                if (_window.OverGame == overGame) {
+                    return;
+                }
+                CloseWindow();
+            }
+            var window = _window = new OverlayWindow { DataContext = ViewModel };
+            window.SetOverGame(overGame);
+            ViewModel.OverGame = overGame;
+            window.PanelMoved += (_, _) => RememberPanel();
+            // A card for another stage, or the pill: kept in the game window
+            window.PanelResized += (_, _) => {
+                if (window == _window && window.OverGame && _area is GameWindow.Area area) {
+                    Place(area);
+                }
+            };
+            window.PositionChanged += (_, _) => {
+                if (window == _window && !_placing && !window.OverGame) {
                     RememberPanel();
                 }
             };
             if (overGame) {
                 // Needs the native window, so after it's made
-                _window.Opened += (_, _) => {
-                    _clickThrough = OverlayClickThrough.Attach(_window, _window.PanelOnScreen, PanelInWindow);
+                window.Opened += (_, _) => {
+                    _clickThrough = OverlayClickThrough.Attach(window, window.PanelOnScreen, PanelInWindow);
+                    _log.Debug($"Overlay: window over the game opened, clicks pass through: {_clickThrough != null}");
                     if (_clickThrough == null) {
                         _log.Info("Overlay: clicks can't pass through a window here - docking it instead");
-                        _window.SetOverGame(false);
-                        if (_area is GameWindow.Area area) {
-                            Place(area);
-                        }
+                        _noClickThrough = true;
+                        // Not from inside its own opening
+                        Dispatcher.UIThread.Post(() => Do(_presence.Expand));
                     }
                 };
             }
@@ -161,6 +239,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         private void Place(GameWindow.Area game)
         {
             var (area, scale) = OnScreen(game);
+            var room = _window.OverGame ? area : _window.Screens.ScreenFromPoint(area.Center)?.WorkingArea ?? area;
+            _window.LimitHeight(room.Height / scale);
             var panel = _window.PanelControl.Bounds.Size;
             var panelWidth = (int)(panel.Width * scale);
             var panelHeight = (int)(panel.Height * scale);
@@ -173,16 +253,16 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                     _window.Position = area.Position;
                     _window.Width = area.Width / scale;
                     _window.Height = area.Height / scale;
+                    if (_window.Dragging) {
+                        return;
+                    }
                     _window.PlacePanel(fx * Math.Max(0, area.Width - panelWidth) / scale, fy * Math.Max(0, area.Height - panelHeight) / scale);
                 } else {
                     // Beside the game where the screen has room (Config.OverlayDockX), kept on its screen
                     var x = area.X + (int)(_config.OverlayDockX * area.Width);
                     var y = area.Y + (int)(_config.OverlayDockY * area.Height);
-                    if (_window.Screens.ScreenFromPoint(area.Center) is Avalonia.Platform.Screen screen) {
-                        var room = screen.WorkingArea;
-                        x = Math.Clamp(x, room.X, Math.Max(room.X, room.Right - panelWidth));
-                        y = Math.Clamp(y, room.Y, Math.Max(room.Y, room.Bottom - panelHeight));
-                    }
+                    x = Math.Clamp(x, room.X, Math.Max(room.X, room.Right - panelWidth));
+                    y = Math.Clamp(y, room.Y, Math.Max(room.Y, room.Bottom - panelHeight));
                     _window.Position = new PixelPoint(x, y);
                 }
             }
@@ -225,47 +305,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui
 
         public void Dispose()
         {
+            _settings.PropertyChanged -= Settings_Changed;
+            ViewModel.Detach();
             _timer.Stop();
             CloseWindow();
         }
-
-        /// <summary>
-        /// Ctrl+Shift+O anywhere, the game included, shows or hides the overlay (Windows: RegisterHotKey, its message
-        /// through <paramref name="window"/>). Null where there's no such hotkey here; the tray menu does it then.
-        /// </summary>
-        public static IDisposable RegisterHotkey(TopLevel window, Action toggle)
-        {
-            if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle()?.Handle is not IntPtr hwnd || hwnd == IntPtr.Zero) {
-                return null;
-            }
-            const int Id = 0x4850; // "HP"
-            const uint Control = 0x2, Shift = 0x4, NoRepeat = 0x4000, KeyO = 0x4F, HotkeyMessage = 0x0312;
-            if (!RegisterHotKey(hwnd, Id, Control | Shift | NoRepeat, KeyO)) {
-                _log.Info("Overlay: Ctrl+Shift+O is taken by another program - use the tray menu to show the overlay");
-                return null;
-            }
-            Win32Properties.AddWndProcHookCallback(window, (IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled) => {
-                if (msg == HotkeyMessage && wParam == (IntPtr)Id) {
-                    toggle();
-                    handled = true;
-                }
-                return IntPtr.Zero;
-            });
-            return new Unregister(() => UnregisterHotKey(hwnd, Id));
-        }
-
-        private sealed class Unregister(Action undo) : IDisposable
-        {
-            public void Dispose() => undo();
-        }
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool UnregisterHotKey(IntPtr window, int id);
     }
 }
 #endif

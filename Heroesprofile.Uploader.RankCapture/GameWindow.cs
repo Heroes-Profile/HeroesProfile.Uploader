@@ -12,6 +12,26 @@ namespace Heroesprofile.Uploader.RankCapture
     {
         public readonly record struct Area(int X, int Y, int Width, int Height, bool InPoints);
 
+        /// <summary>The game's window as it is now. Fullscreen: exclusive, so no other window shows over it and it can't be
+        /// captured; null when that can't be told, as the game isn't in front or this isn't Windows.</summary>
+        public readonly record struct State(bool Running, Area? Area, bool? Fullscreen);
+
+        public static State Look()
+        {
+#if WINDOWS_CAPTURE
+            if (OperatingSystem.IsWindows()) {
+                try {
+                    return Win32.Look();
+                }
+                catch (Exception) {
+                    return default;
+                }
+            }
+#endif
+            var area = Find();
+            return new State(area != null, area, null);
+        }
+
         private const string GameTitle = "Heroes of the Storm";
 
         public static Area? Find()
@@ -38,9 +58,24 @@ namespace Heroesprofile.Uploader.RankCapture
 #if WINDOWS_CAPTURE
         private static class Win32
         {
-            public static Area? Find()
+            private const int RunningD3DFullscreen = 3; // QUNS_RUNNING_D3D_FULL_SCREEN
+
+            public static State Look()
             {
                 var window = WindowCapture.FindGameWindow();
+                if (window == IntPtr.Zero) {
+                    return default;
+                }
+                // It says so of whichever program is in front
+                bool? fullscreen = GetForegroundWindow() == window && SHQueryUserNotificationState(out var state) == 0
+                    ? state == RunningD3DFullscreen : null;
+                return new State(true, Find(window), fullscreen);
+            }
+
+            public static Area? Find() => Find(WindowCapture.FindGameWindow());
+
+            private static Area? Find(IntPtr window)
+            {
                 if (window == IntPtr.Zero || IsIconic(window) || !GetClientRect(window, out var client)) {
                     return null;
                 }
@@ -74,6 +109,12 @@ namespace Heroesprofile.Uploader.RankCapture
             [DllImport("user32.dll")]
             [return: MarshalAs(UnmanagedType.Bool)]
             private static extern bool IsIconic(IntPtr window);
+
+            [DllImport("user32.dll")]
+            private static extern IntPtr GetForegroundWindow();
+
+            [DllImport("shell32.dll")]
+            private static extern int SHQueryUserNotificationState(out int state);
         }
 #endif
 

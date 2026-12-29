@@ -12,8 +12,8 @@ using System.Text.RegularExpressions;
 namespace Heroesprofile.Uploader.Desktop.Gui
 {
     /// <summary>
-    /// Debug builds' overlay testing in versus A.I. games (Settings → Overlay testing): the ten players of your latest
-    /// player-versus-player replay as the lobby, so scouting runs as in a real game, and the draft of your latest Storm
+    /// Overlay testing in versus A.I. games (Settings → Overlay testing, in beta mode and debug builds): the ten players of your latest
+    /// replay in the mode versus A.I. stands in for as the lobby, so scouting runs as in a real game, and the draft of your latest Storm
     /// League replay played back step by step, so the draft tab runs without a draft to read.
     /// </summary>
     internal static class OverlayTesting
@@ -25,8 +25,12 @@ namespace Heroesprofile.Uploader.Desktop.Gui
 
         public sealed record TestReplay(Replay Replay, string File);
 
-        /// <summary>Your latest replay with ten players (not versus A.I.), or null.</summary>
-        public static TestReplay LatestPlayerGame() => Recent(r => r.Players?.Count(p => p != null && p.PlayerType != PlayerType.Computer) == 10);
+        /// <summary>Your latest replay in the mode with ten players (not versus A.I.), else in any mode, or null.</summary>
+        public static TestReplay LatestPlayerGame(GameMode mode)
+        {
+            static bool Full(Replay r) => r.Players?.Count(p => p != null && p.PlayerType != PlayerType.Computer) == 10;
+            return Recent(r => r.GameMode == mode && Full(r)) ?? Recent(Full);
+        }
 
         /// <summary>Your latest Storm League replay with a draft in it, or null.</summary>
         public static TestReplay LatestStormLeague() => Recent(r => r.GameMode == GameMode.StormLeague && r.DraftOrder?.Count > 0);

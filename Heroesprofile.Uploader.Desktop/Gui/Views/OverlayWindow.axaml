@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.Views"
+        xmlns:vm="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.ViewModels"
+        x:DataType="vm:OverlayViewModel"
         x:Class="Heroesprofile.Uploader.Desktop.Gui.Views.OverlayWindow"
         Title="Heroes Profile Overlay"
         Classes="theme2"
@@ -9,10 +11,21 @@
         Background="Transparent" TransparencyLevelHint="Transparent">
   <!--
     The in-game overlay's window (Gui/OverlayHost). Docked, it's the panel's own size and placed against the game;
-    over the game, it covers the game's window, see-through, with the panel where the player put it and clicks passing
-    through everywhere else (Platform/OverlayClickThrough).
+    over the game, it covers the game's window, see-through, with a small card (or its pill) where the player put it and
+    clicks passing through everywhere else (Platform/OverlayClickThrough).
   -->
   <Canvas x:Name="Surface">
-    <views:OverlayPanel x:Name="Panel" />
+    <Panel x:Name="Holder" Opacity="{Binding CardOpacity}">
+      <!-- Laid out and drawn at the chosen size, as the main window is -->
+      <LayoutTransformControl>
+        <LayoutTransformControl.LayoutTransform>
+          <ScaleTransform ScaleX="{Binding Settings.Scale}" ScaleY="{Binding Settings.Scale}" />
+        </LayoutTransformControl.LayoutTransform>
+        <Panel>
+          <views:OverlayPanel x:Name="Full" IsVisible="{Binding ShowsFull}" />
+          <views:OverlayCompact x:Name="Compact" IsVisible="{Binding !ShowsFull}" />
+        </Panel>
+      </LayoutTransformControl>
+    </Panel>
   </Canvas>
 </Window>

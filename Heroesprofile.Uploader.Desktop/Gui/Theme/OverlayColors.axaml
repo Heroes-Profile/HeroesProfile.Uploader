@@ -1,0 +1,34 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    The in-game overlay's colours: the site redesign's palette (heroesprofile tailwind.config.js), which the overlay's
+    Figma design (page App) uses as its variables. Dark only, like the game. Not Theme 1 or 2: the overlay keeps the
+    site's look whichever design the main window uses.
+  -->
+  <SolidColorBrush x:Key="OverlayLvlM1Brush">#121521</SolidColorBrush>     <!-- Background/lvl -1: title bar, footer -->
+  <SolidColorBrush x:Key="OverlayLvl0Brush">#141725</SolidColorBrush>      <!-- page -->
+  <SolidColorBrush x:Key="OverlayLvl1Brush">#23252f</SolidColorBrush>      <!-- surface: cards -->
+  <SolidColorBrush x:Key="OverlayLvl2Brush">#282b36</SolidColorBrush>      <!-- surface-1 -->
+  <SolidColorBrush x:Key="OverlayLvl3Brush">#303340</SolidColorBrush>      <!-- surface-3: rows, chips, empty slots -->
+  <SolidColorBrush x:Key="OverlayLvl4Brush">#393e4d</SolidColorBrush>      <!-- surface-4: bar tracks -->
+  <SolidColorBrush x:Key="OverlayLineBrush">#409ca3af</SolidColorBrush>    <!-- Chart Line: window edge, footer rule, dashed slots -->
+  <SolidColorBrush x:Key="OverlayRowLineBrush">#333333</SolidColorBrush>   <!-- between player rows -->
+  <SolidColorBrush x:Key="OverlayTextBrush">#ffffff</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlaySubtextBrush">#a1a9b5</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlaySubtextDisabledBrush">#80a1a9b5</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayTealBrush">#008b8b</SolidColorBrush>      <!-- Primary: your team, the current stage -->
+  <SolidColorBrush x:Key="OverlayTealBgBrush">#40008b8b</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayGreenBrush">#8cd9b8</SolidColorBrush>     <!-- win: good win rates, gains -->
+  <SolidColorBrush x:Key="OverlayGreenBgBrush">#408cd9b8</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayRedBrush">#e5461d</SolidColorBrush>       <!-- Accent / loss: the enemy, drops, bans -->
+  <SolidColorBrush x:Key="OverlayRedBgBrush">#40e5461d</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayQuestBrush">#e4b800</SolidColorBrush>     <!-- Quest: warnings -->
+  <SolidColorBrush x:Key="OverlayQuestBgBrush">#40e4b800</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayPartyBrush">#a657be</SolidColorBrush>     <!-- "6 games together" -->
+  <SolidColorBrush x:Key="OverlayPartyBgBrush">#40a657be</SolidColorBrush>
+  <SolidColorBrush x:Key="OverlayBlueBrush">#213d7a</SolidColorBrush>      <!-- the site's blue: Sign in with Battle.net -->
+  <SolidColorBrush x:Key="OverlayBlueHoverBrush">#315bb6</SolidColorBrush> <!-- lblue -->
+
+  <!-- The site's font, bundled in Gui/Assets/fonts; the OS's own fonts fill in what it lacks (Korean, Chinese) -->
+  <FontFamily x:Key="OverlayFont">avares://heroesprofile-uploader/Gui/Assets/fonts#Roboto, Segoe UI, Ubuntu, Cantarell, $Default</FontFamily>
+</ResourceDictionary>

@@ -2,174 +2,1245 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.ViewModels"
              xmlns:gui="clr-namespace:Heroesprofile.Uploader.Desktop.Gui"
+             xmlns:c="clr-namespace:Heroesprofile.Uploader.Desktop.Gui.Controls"
              x:Class="Heroesprofile.Uploader.Desktop.Gui.Views.OverlayPanel"
              x:DataType="vm:OverlayViewModel"
-             Width="340">
+             Width="400" FontFamily="{StaticResource OverlayFont}" Foreground="{StaticResource OverlayTextBrush}">
   <!--
-    The in-game overlay's panel, the same docked beside the game or over it (Gui/OverlayHost). The header is the
-    drag handle; the tabs follow the game's stage (OverlayViewModel). Theme 2's colours and button styles.
+    The in-game overlay's panel, the same docked beside the game or over it (Gui/OverlayHost), laid out as the Figma
+    design's docked window (page App, "1 Signed in - docked window"): title bar (the drag handle unless pinned), the
+    five stage tabs, the stage's cards, and the status footer. Sizes are the design's.
   -->
-  <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
-          BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-    <Grid RowDefinitions="Auto,Auto,*">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://heroesprofile-uploader/Gui/Theme/OverlayColors.axaml" />
+        <ResourceInclude Source="avares://heroesprofile-uploader/Gui/Theme/OverlayIcons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
 
-      <Border x:Name="Header" Grid.Row="0" Background="{DynamicResource AppBackgroundElevatedBrush}" Padding="10,6" Cursor="SizeAll">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-          <Image Source="/Gui/Assets/icons/64.png" Width="18" Height="18" VerticalAlignment="Center"
+      <!-- A talent's tooltip: name and level, cooldown, description -->
+      <DataTemplate x:Key="TalentTip" DataType="vm:OverlayViewModel+TalentView">
+        <StackPanel Spacing="6" Width="236">
+          <StackPanel Spacing="2">
+            <TextBlock FontWeight="Bold" FontSize="14" Foreground="{StaticResource OverlayTextBrush}" TextWrapping="Wrap"><Run Text="{Binding Name}" /><Run Text=" " /><Run Text="{Binding LevelText, Mode=OneWay}" FontSize="12" /></TextBlock>
+            <TextBlock Classes="ov-note" FontSize="12" Text="{Binding CooldownText}" IsVisible="{Binding HasCooldown}" />
+          </StackPanel>
+          <c:GameText Classes="ov-note" FontSize="12" TextWrapping="Wrap" Description="{Binding Description}" />
+        </StackPanel>
+      </DataTemplate>
+
+      <!-- A team while its players are fetched -->
+      <DataTemplate x:Key="SkeletonTeam" DataType="vm:OverlayViewModel">
+        <StackPanel Spacing="10">
+          <ItemsControl ItemsSource="{x:Static vm:OverlayViewModel.SkeletonRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:Double">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+                  <StackPanel Spacing="5">
+                    <Border Classes="ov-skel" Width="{Binding}" HorizontalAlignment="Left" />
+                    <Border Classes="ov-skel" Height="8" Width="80" HorizontalAlignment="Left" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="ov-skel" Width="36" VerticalAlignment="Center" />
+                  <Border Grid.Column="2" Classes="ov-skel" Width="52" Height="20" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </DataTemplate>
+
+      <!-- A row of your stats while they're fetched; the item is its first line's width -->
+      <DataTemplate x:Key="SkeletonStat" DataType="x:Double">
+        <Grid ColumnDefinitions="*,Auto,Auto" Height="23">
+          <StackPanel Spacing="5">
+            <Border Classes="ov-skel" Width="{Binding}" HorizontalAlignment="Left" />
+            <Border Classes="ov-skel" Width="80" Height="8" HorizontalAlignment="Left" />
+          </StackPanel>
+          <Border Grid.Column="1" Classes="ov-skel" Width="36" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <Border Grid.Column="2" Classes="ov-skel" Width="52" Height="20" VerticalAlignment="Center" />
+        </Grid>
+      </DataTemplate>
+
+      <!-- A hero with a win rate: 32px portrait, name over a line, games and win rate over a 90 x 8 bar -->
+    <!-- The draft board's slots, and the Draft tab's chips -->
+    <ItemsPanelTemplate x:Key="SlotRow"><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="PickRow"><UniformGrid Rows="1" ColumnSpacing="4" /></ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="ChipRow"><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
+    <DataTemplate x:Key="DraftBan" DataType="vm:OverlayViewModel+DraftSlotView">
+      <c:HeroPortrait Width="20" Height="20" Hero="{Binding Hero}" Dashed="{Binding Empty}" Banned="{Binding Taken}" />
+    </DataTemplate>
+    <DataTemplate x:Key="DraftPick" DataType="vm:OverlayViewModel+DraftSlotView">
+      <c:HeroPortrait Height="30" Hero="{Binding Hero}" Ring="{Binding Ring}" Dashed="{Binding Empty}" />
+    </DataTemplate>
+    <DataTemplate x:Key="DraftChip" DataType="vm:OverlayViewModel+ChipView">
+      <Border Classes="ov-chip" Classes.teal-text="{Binding IsYou}" Classes.green="{Binding IsGood}" Classes.quest="{Binding IsWarning}" Classes.red="{Binding IsBad}">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Path Data="{StaticResource OverlayIconUser}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" IsVisible="{Binding IsYou}" />
+          <Path Data="{StaticResource OverlayIconCheck}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" IsVisible="{Binding IsGood}" />
+          <Path Data="{StaticResource OverlayIconWarning}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" IsVisible="{Binding IsWarning}" />
+          <Path Data="{StaticResource OverlayIconExclamation}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" IsVisible="{Binding IsBad}" />
+          <TextBlock Text="{Binding Text}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+      <DataTemplate x:Key="HeroStatRow" DataType="vm:OverlayViewModel+HeroRow">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:HeroPortrait Width="32" Height="32" Hero="{Binding Short}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Margin="10,0" Spacing="1" VerticalAlignment="Center">
+            <TextBlock Classes="ov-name" Text="{Binding Hero}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="ov-note" Text="{Binding Sub}" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+              <TextBlock Classes="ov-note" Text="{Binding Note}" VerticalAlignment="Center" />
+              <TextBlock Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Figure}" />
+            </StackPanel>
+            <c:StatBar Width="90" Height="8" Value="{Binding Bar}" IsVisible="{Binding HasBar}" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Grid>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <StyleInclude Source="avares://heroesprofile-uploader/Gui/Theme/OverlayStyles.axaml" />
+    <!-- Docked it's the design's 400 x 760 window; minimized just its title bar -->
+    <Style Selector="Border#Root">
+      <Setter Property="Height" Value="760" />
+    </Style>
+    <!-- Its Settings over the game: as tall as they are -->
+    <Style Selector="Border#Root.min, Border#Root.over">
+      <Setter Property="Height" Value="NaN" />
+    </Style>
+    <Style Selector="Border#Header">
+      <Setter Property="Cursor" Value="SizeAll" />
+    </Style>
+    <Style Selector="Border#Header.pinned">
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <!--
+      The Game over card's hourglass, on the design's three second loop: the sand runs down for 2.4 s, then the glass
+      turns over, which leaves it as it began. These run (class "run") only while a result is waited for, so nothing is
+      drawn again and again during a match.
+    -->
+    <Style Selector="Canvas.ov-hourglass.run">
+      <Style.Animations>
+        <Animation Duration="0:0:3" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="80%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%" KeySpline="0.42,0,0.58,1">
+            <Setter Property="RotateTransform.Angle" Value="180" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Canvas.ov-hourglass.run > Path.top">
+      <Style.Animations>
+        <Animation Duration="0:0:3" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="ScaleTransform.ScaleX" Value="1" />
+            <Setter Property="ScaleTransform.ScaleY" Value="1" />
+          </KeyFrame>
+          <KeyFrame Cue="80%">
+            <Setter Property="ScaleTransform.ScaleX" Value="0.01" />
+            <Setter Property="ScaleTransform.ScaleY" Value="0.01" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="ScaleTransform.ScaleX" Value="0.01" />
+            <Setter Property="ScaleTransform.ScaleY" Value="0.01" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Canvas.ov-hourglass > Path.bottom, Canvas.ov-hourglass > Path.top">
+      <Setter Property="RenderTransformOrigin" Value="50%,100%" />
+    </Style>
+    <Style Selector="Canvas.ov-hourglass.run > Path.bottom">
+      <Style.Animations>
+        <Animation Duration="0:0:3" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="ScaleTransform.ScaleX" Value="0.01" />
+            <Setter Property="ScaleTransform.ScaleY" Value="0.01" />
+          </KeyFrame>
+          <KeyFrame Cue="80%">
+            <Setter Property="ScaleTransform.ScaleX" Value="1" />
+            <Setter Property="ScaleTransform.ScaleY" Value="1" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="ScaleTransform.ScaleX" Value="1" />
+            <Setter Property="ScaleTransform.ScaleY" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Canvas.ov-hourglass.run > Rectangle">
+      <Style.Animations>
+        <Animation Duration="0:0:3" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="5%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+          <KeyFrame Cue="75%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+          <KeyFrame Cue="80%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <!-- And its bar: a teal block running across -->
+    <Style Selector="Border.ov-progress-run">
+      <Setter Property="RenderTransform" Value="translateX(-80px)" />
+    </Style>
+    <Style Selector="Border.ov-progress-run.run">
+      <Style.Animations>
+        <Animation Duration="0:0:1.6" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="TranslateTransform.X" Value="-80" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="TranslateTransform.X" Value="220" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </UserControl.Styles>
+
+  <Border x:Name="Root" Classes.min="{Binding Minimized}" Classes.over="{Binding OverGame}" Background="{StaticResource OverlayLvl0Brush}"
+          BorderBrush="{StaticResource OverlayLineBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+      <!-- Title bar: logo, name, the play mode; pin, settings, minimize, close -->
+      <Border x:Name="Header" Grid.Row="0" Classes.pinned="{Binding Pinned}" Background="{StaticResource OverlayLvlM1Brush}" Padding="12,8,8,8">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+          <Image Source="/Gui/Assets/icons/64.png" Width="24" Height="22" Stretch="Uniform" VerticalAlignment="Center"
                  RenderOptions.BitmapInterpolationMode="HighQuality" />
-          <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" FontSize="12" FontWeight="Medium"
-                     Text="{Binding StepLabel}" TextTrimming="CharacterEllipsis" />
-          <Button Grid.Column="2" Classes="icon-btn" Command="{Binding ToggleMinimizedCommand}"
-                  ToolTip.Tip="{gui:T 'Minimize or expand'}" AutomationProperties.Name="{gui:T 'Minimize or expand'}">
-            <Path Width="10" Height="10" Stretch="Uniform" Fill="{DynamicResource AppTextSecondaryBrush}" Data="M19,13H5V11H19V13Z" />
-          </Button>
-          <Button Grid.Column="3" Classes="icon-btn" Command="{Binding HideCommand}"
-                  ToolTip.Tip="{gui:T 'Hide the overlay'}" AutomationProperties.Name="{gui:T 'Hide the overlay'}">
-            <Path Width="10" Height="10" Stretch="Uniform" Fill="{DynamicResource AppTextSecondaryBrush}"
-                  Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-          </Button>
+          <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="Heroes Profile" />
+          <Border Grid.Column="2" Classes="ov-chip small plain" Margin="8,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding TitleChip}" />
+          </Border>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+            <Button Classes="ov-icon-btn" Classes.on="{Binding Pinned}" Command="{Binding TogglePinnedCommand}"
+                    ToolTip.Tip="{gui:T 'Lock the overlay in place'}" AutomationProperties.Name="{gui:T 'Lock the overlay in place'}">
+              <Path Data="{StaticResource OverlayIconPin}" />
+            </Button>
+            <Button Classes="ov-icon-btn" Classes.on="{Binding ShowsSettings}" Command="{Binding ToggleSettingsCommand}"
+                    ToolTip.Tip="{gui:T 'Settings'}" AutomationProperties.Name="{gui:T 'Settings'}">
+              <Path Data="{StaticResource OverlayIconGear}" />
+            </Button>
+            <Button Classes="ov-icon-btn" Command="{Binding ToggleMinimizedCommand}" IsVisible="{Binding !OverGame}"
+                    ToolTip.Tip="{gui:T 'Minimize or expand'}" AutomationProperties.Name="{gui:T 'Minimize or expand'}">
+              <Path Data="{StaticResource OverlayIconMinus}" />
+            </Button>
+            <Button Classes="ov-icon-btn" Command="{Binding HideCommand}"
+                    ToolTip.Tip="{gui:T 'Hide the overlay'}" AutomationProperties.Name="{gui:T 'Hide the overlay'}">
+              <Path Data="{StaticResource OverlayIconClose}" />
+            </Button>
+          </StackPanel>
         </Grid>
       </Border>
 
-      <!-- The stage's tabs, as the main window's size picker draws its choices -->
-      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2" Margin="8,6" IsVisible="{Binding !Minimized}">
-        <Button Classes="scale-btn" Classes.active="{Binding OnMain}" IsVisible="{Binding InDraft}"
-                Content="{gui:T 'Draft'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Main}" />
-        <Button Classes="scale-btn" Classes.active="{Binding OnDrafter}" IsVisible="{Binding InDraft}"
-                Content="{gui:T 'Drafter'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Drafter}" />
-        <Button Classes="scale-btn" Classes.active="{Binding OnScouting}" IsVisible="{Binding InScouting}"
-                Content="{gui:T 'Scouting'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.Scouting}" />
-        <Button Classes="scale-btn" Classes.active="{Binding OnPostMatch}" IsVisible="{Binding InPostMatch}"
-                Content="{gui:T 'Result'}" Command="{Binding ShowTabCommand}" CommandParameter="{x:Static vm:OverlayViewModel+Tab.PostMatch}" />
-      </StackPanel>
+      <!-- The five stages; the game's own is picked as it gets there, and any can be looked at -->
+      <UniformGrid Grid.Row="1" Columns="5" Margin="10,8,10,2" IsVisible="{Binding ShowsTabs}">
+        <Button Classes="ov-stage" Classes.active="{Binding OnMenu}" Margin="2,0" Command="{Binding ShowStageCommand}"
+                CommandParameter="{x:Static vm:OverlayViewModel+Stage.Menu}">
+          <StackPanel><Border Classes="bar" /><TextBlock Text="{gui:T 'Menu'}" /></StackPanel>
+        </Button>
+        <Button Classes="ov-stage" Classes.active="{Binding OnDraft}" Margin="2,0" Command="{Binding ShowStageCommand}"
+                CommandParameter="{x:Static vm:OverlayViewModel+Stage.Draft}" IsEnabled="{Binding HasDraft}">
+          <StackPanel><Border Classes="bar" /><TextBlock Text="{gui:T 'Draft'}" /></StackPanel>
+        </Button>
+        <Button Classes="ov-stage" Classes.active="{Binding OnLoading}" Margin="2,0" Command="{Binding ShowStageCommand}"
+                CommandParameter="{x:Static vm:OverlayViewModel+Stage.Loading}">
+          <StackPanel><Border Classes="bar" /><TextBlock Text="{gui:T 'Loading'}" /></StackPanel>
+        </Button>
+        <Button Classes="ov-stage" Classes.active="{Binding OnInMatch}" Margin="2,0" Command="{Binding ShowStageCommand}"
+                CommandParameter="{x:Static vm:OverlayViewModel+Stage.InMatch}">
+          <StackPanel><Border Classes="bar" /><TextBlock Text="{gui:T 'In match'}" /></StackPanel>
+        </Button>
+        <Button Classes="ov-stage" Classes.active="{Binding OnAfter}" Margin="2,0" Command="{Binding ShowStageCommand}"
+                CommandParameter="{x:Static vm:OverlayViewModel+Stage.After}">
+          <StackPanel><Border Classes="bar" /><TextBlock Text="{gui:T 'After'}" /></StackPanel>
+        </Button>
+      </UniformGrid>
 
-      <!-- A set size, so the panel is there to see before anything's been read -->
-      <Panel Grid.Row="2" Margin="10,0,10,10" Height="420" IsVisible="{Binding !Minimized}">
-
-        <!-- Draft: the step's best five, what was read, and you -->
-        <!-- Before the draft: what's coming, and your top heroes -->
-        <StackPanel Spacing="8">
-          <StackPanel.IsVisible>
-            <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="OnMain" />
-              <Binding Path="WaitingForDraft" />
-            </MultiBinding>
-          </StackPanel.IsVisible>
-          <TextBlock Classes="heading" Text="{Binding IdleTitle}" FontSize="12" />
-          <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="11" Text="{Binding IdleText}" />
-          <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="heading" Text="{Binding TopHeroesTitle}" FontSize="11" />
-              <TextBlock Classes="hint" Text="{Binding TopHeroesNote}" TextWrapping="Wrap" FontSize="11"
-                         IsVisible="{Binding TopHeroesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <TextBlock Classes="hint" IsVisible="{Binding !SignedIn}" TextWrapping="Wrap" FontSize="11"
-                         Text="{gui:T 'Sign in with Battle.net in Settings to see your best heroes and builds here.'}" />
-              <ItemsControl ItemsSource="{Binding YourTopHeroes}" IsVisible="{Binding SignedIn}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                      <TextBlock Text="{Binding Hero}" FontSize="12" />
-                      <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+      <!-- Why there's nothing to read: no game, exclusive fullscreen, a Brawl -->
+      <Border Grid.Row="2" Classes="ov-card" Margin="12,10,12,12" IsVisible="{Binding ShowsNotice}">
+        <Panel VerticalAlignment="Center">
+          <StackPanel Spacing="8" IsVisible="{Binding SaysNotFound}">
+            <Border Classes="ov-empty-icon"><Path Data="{StaticResource OverlayIconGamepad}" /></Border>
+            <TextBlock Classes="ov-notice" Text="{gui:T 'Waiting for Heroes of the Storm'}" />
+            <TextBlock Classes="ov-note ov-notice-text" Text="{gui:T 'Start the game and the overlay picks it up automatically. Set the display mode to one of these:'}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+              <Border Classes="ov-chip"><TextBlock Text="{gui:T 'Windowed'}" /></Border>
+              <Border Classes="ov-chip"><TextBlock Text="{gui:T 'Windowed (Fullscreen)'}" /></Border>
             </StackPanel>
-          </Border>
-        </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding SaysFullscreen}">
+            <Border Classes="ov-empty-icon quest"><Path Data="{StaticResource OverlayIconWarning}" /></Border>
+            <TextBlock Classes="ov-notice" Text="{gui:T 'Game is in Fullscreen'}" />
+            <TextBlock Classes="ov-note ov-notice-text"
+                       Text="{gui:T 'The overlay cannot read a fullscreen game. In Options → Graphics, set Display Mode to Windowed or Windowed (Fullscreen).'}" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding SaysUntracked}">
+            <Border Classes="ov-empty-icon grey"><Path Data="{StaticResource OverlayIconBan}" /></Border>
+            <TextBlock Classes="ov-notice" Text="{Binding UntrackedTitle}" />
+            <TextBlock Classes="ov-note ov-notice-text" Text="{Binding UntrackedText}" />
+          </StackPanel>
+        </Panel>
+      </Border>
 
-        <StackPanel Spacing="8">
-          <StackPanel.IsVisible>
-            <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="OnMain" />
-              <Binding Path="!WaitingForDraft" />
-            </MultiBinding>
-          </StackPanel.IsVisible>
-          <TextBlock Classes="heading" Text="{gui:T 'Suggested'}" FontSize="11" />
-          <ItemsControl ItemsSource="{Binding TopSuggestions}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-                  <TextBlock Text="{Binding Hero}" FontSize="12" />
-                  <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="hint" Text="{Binding ReadSoFar}" TextWrapping="Wrap" FontSize="10" />
-          <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="heading" Text="{gui:T 'You on this map'}" FontSize="11" />
-              <TextBlock Classes="hint" IsVisible="{Binding !SignedIn}" TextWrapping="Wrap" FontSize="11"
-                         Text="{gui:T 'Sign in with Battle.net in Settings to see your best heroes and builds here.'}" />
-              <ItemsControl ItemsSource="{Binding YourHeroes}" IsVisible="{Binding SignedIn}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                      <TextBlock Text="{Binding Hero}" FontSize="12" />
-                      <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <ItemsControl ItemsSource="{Binding TalentBuilds}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-                    <StackPanel Margin="0,2">
-                      <TextBlock Text="{Binding Hero}" FontSize="12" />
-                      <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="{DynamicResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <!-- Draft: the whole board, as the Drafter page lists it -->
-        <ScrollViewer IsVisible="{Binding OnDrafter}" VerticalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding AllSuggestions}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                  <TextBlock Text="{Binding Hero}" FontSize="12" />
-                  <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-
-        <!-- Loading screen on: the ten players, as the pre-match page shows them -->
-        <ScrollViewer IsVisible="{Binding OnScouting}" VerticalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding Players}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:OverlayViewModel+PlayerRow">
-                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,3">
-                  <TextBlock Text="{Binding Player}" FontSize="12" FontWeight="Medium" />
-                  <TextBlock Grid.Column="1" Text="{Binding Rank}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                  <TextBlock Grid.Row="1" Text="{Binding Hero}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Form}" FontSize="11" Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-
-        <!-- After the match: a short version of the match page -->
-        <ItemsControl IsVisible="{Binding OnPostMatch}" ItemsSource="{Binding Result}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
-              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-                <TextBlock Text="{Binding Hero}" FontSize="12" />
-                <TextBlock Grid.Column="1" Text="{Binding Figure}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}" />
+      <!-- The overlay's Settings; the main window's has the same ones (OverlaySettings) -->
+      <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Classes="ov-body" IsVisible="{Binding ShowsSettings}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12,10,12,12" Spacing="10" DataContext="{Binding Settings}">
+          <Border Classes="ov-card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="ov-head" Text="{gui:T 'Window'}" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="ov-setting" Text="{gui:T 'Position'}" />
+                <Border Grid.Column="1" Classes="ov-switch small">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding !OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="docked" Content="{gui:T 'Docked'}" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="over" Content="{gui:T 'Over the game'}" />
+                  </StackPanel>
+                </Border>
               </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="ov-setting" Text="{gui:T 'Size'}" />
+                <Border Grid.Column="1" Classes="ov-switch small">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding IsScale05}" Command="{Binding PickSizeCommand}" CommandParameter="0.5" Content="0.5x" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding IsScale075}" Command="{Binding PickSizeCommand}" CommandParameter="0.75" Content="0.75x" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding IsScale1}" Command="{Binding PickSizeCommand}" CommandParameter="1" Content="1x" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding IsScale15}" Command="{Binding PickSizeCommand}" CommandParameter="1.5" Content="1.5x" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding IsScale2}" Command="{Binding PickSizeCommand}" CommandParameter="2" Content="2x" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <ToggleButton Classes="ov-toggle" IsChecked="{Binding HideInMatch}" Content="{gui:T 'Hide automatically when a match starts'}" />
+              <StackPanel Spacing="4" IsVisible="{Binding SupportsHotkey}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-setting" Text="{gui:T 'Show / hide hotkey'}" />
+                  <c:HotkeyButton Grid.Column="1" Classes="ov-hotkey" Content="{Binding HotkeyText}" AutomationProperties.Name="{gui:T 'Show / hide hotkey'}" />
+                </Grid>
+                <TextBlock Classes="ov-note" Foreground="{StaticResource OverlayQuestBrush}" TextWrapping="Wrap" Text="{Binding HotkeyNote}" IsVisible="{Binding HasHotkeyNote}" />
+              </StackPanel>
+              <Grid ColumnDefinitions="*,110,38">
+                <TextBlock Classes="ov-setting" Text="{gui:T 'Opacity over the game'}" />
+                <Slider Grid.Column="1" Classes="ov-slider" Minimum="{Binding MinOpacity, Mode=OneTime}" Maximum="100" Value="{Binding OpacityPercent}"
+                        AutomationProperties.Name="{gui:T 'Opacity over the game'}" />
+                <TextBlock Grid.Column="2" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Classes="ov-card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="ov-head" Text="{gui:T 'Show'}" />
+              <ToggleButton Classes="ov-toggle" IsChecked="{Binding ShowSuggestions}" Content="{gui:T 'Pick and ban suggestions'}" />
+              <ToggleButton Classes="ov-toggle" IsChecked="{Binding ShowScouting}" Content="{gui:T 'Player scouting on the loading screen'}" />
+              <ToggleButton Classes="ov-toggle" IsChecked="{Binding ShowBuilds}" Content="{gui:T 'Builds for my hero'}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="ov-card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="ov-head" Text="{gui:T 'Account'}" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="ov-setting" Text="Battle.net" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsSignedIn}">
+                  <Border Classes="ov-chip small" VerticalAlignment="Center"><TextBlock Text="{Binding SignedInAs}" /></Border>
+                  <Button Classes="ov-link" VerticalAlignment="Center" Command="{Binding SignOutCommand}" Content="{gui:T 'Sign out'}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="ov-link" Command="{Binding SignInCommand}" IsVisible="{Binding !IsSignedIn}" Content="{gui:T 'Sign in with Battle.net'}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="ov-setting" Text="{gui:T 'Language'}" />
+                <Button Grid.Column="1" Classes="ov-code ov-language" Click="Language_Click" AutomationProperties.Name="{gui:T 'Language'}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding LanguageName}" VerticalAlignment="Center" />
+                    <Path Data="{StaticResource OverlayIconChevronDown}" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
 
-        <TextBlock VerticalAlignment="Bottom" Classes="hint" Text="{Binding Status}" FontSize="10" />
-      </Panel>
+      <ScrollViewer Grid.Row="2" Classes="ov-body" IsVisible="{Binding ShowsBody}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="12,10,12,12">
+
+          <!-- Menu: you in the picked mode -->
+          <StackPanel Spacing="10" IsVisible="{Binding OnMenu}">
+            <!-- Signed out: what signing in adds -->
+            <Border Classes="ov-card" IsVisible="{Binding !SignedIn}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" VerticalAlignment="Center" Text="{Binding MenuMode}" />
+                  <Border Grid.Column="1" Classes="ov-chip small teal" IsVisible="{Binding SelectedInGame}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Path Data="{StaticResource OverlayIconGamepad}" Width="10" Height="10" Stretch="Uniform" Fill="{StaticResource OverlayTealBrush}" VerticalAlignment="Center" />
+                      <TextBlock Text="{gui:T 'Selected in game'}" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <Border Classes="ov-banner" Background="{StaticResource OverlayLvl2Brush}" Padding="12">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Path Data="{StaticResource OverlayIconUser}" Width="20" Height="20" Stretch="Uniform" Fill="{StaticResource OverlaySubtextBrush}"
+                          VerticalAlignment="Center" Margin="10,0,14,0" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Classes="ov-name" Text="{gui:T 'Your rank, form and best heroes'}" TextWrapping="Wrap" />
+                      <TextBlock Classes="ov-note" TextWrapping="Wrap"
+                                 Text="{gui:T 'Sign in with Battle.net to see them here and get picks based on your own history.'}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- Signed in, your stats on their way -->
+            <StackPanel Spacing="10" IsVisible="{Binding MenuLoading}">
+              <Border Classes="ov-card">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="ov-head" Text="{Binding MenuMode}" />
+                    <TextBlock Grid.Column="1" Classes="ov-note" Text="{gui:T 'Fetching...'}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding SkeletonsShort}" ItemTemplate="{StaticResource SkeletonStat}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+              <Border Classes="ov-card">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="ov-head" Text="{Binding TopHeroesTitle}" />
+                    <TextBlock Grid.Column="1" Classes="ov-note" Text="{gui:T 'Fetching...'}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding SkeletonsLong}" ItemTemplate="{StaticResource SkeletonStat}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Nothing of yours to show in the mode -->
+            <Border Classes="ov-card" Padding="12,24" IsVisible="{Binding HasMenuEmpty}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon grey"><Path Data="{StaticResource OverlayIconBan}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{Binding MenuEmptyTitle}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17" Margin="8,0" Text="{Binding MenuEmptyText}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Your rating in the mode, all your games in it, and the last ten -->
+            <ContentControl Content="{Binding Summary}" IsVisible="{Binding HasSummary}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="vm:OverlayViewModel+SummaryView">
+                  <Border Classes="ov-card">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="ov-head" VerticalAlignment="Center" Text="{Binding $parent[UserControl].((vm:OverlayViewModel)DataContext).MenuMode}" />
+                        <Border Grid.Column="1" Classes="ov-chip small teal" IsVisible="{Binding $parent[UserControl].((vm:OverlayViewModel)DataContext).SelectedInGame}">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Path Data="{StaticResource OverlayIconGamepad}" Width="10" Height="10" Stretch="Uniform" Fill="{StaticResource OverlayTealBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{gui:T 'Selected in game'}" />
+                          </StackPanel>
+                        </Border>
+                      </Grid>
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Mmr}" />
+                          <TextBlock Classes="ov-note" Text="{Binding Place}" IsVisible="{Binding HasPlace}" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Width="120" CornerRadius="4.85" Padding="7,5" VerticalAlignment="Center" Background="{Binding RankFill}" IsVisible="{Binding HasRank}">
+                          <TextBlock FontSize="9.7" FontWeight="Medium" Foreground="{Binding RankText}" Text="{Binding RankName}" />
+                        </Border>
+                        <StackPanel Grid.Column="2" Spacing="2" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasWinRate}">
+                          <TextBlock Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" FontSize="16" HorizontalAlignment="Right" Text="{Binding WinRateText}" />
+                          <TextBlock Classes="ov-note" HorizontalAlignment="Right" Text="{Binding Games}" />
+                        </StackPanel>
+                      </Grid>
+                      <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasForm}">
+                        <TextBlock Classes="ov-head" FontSize="11" VerticalAlignment="Center" Text="{Binding FormTitle}" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Form}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+FormView">
+                              <Border Classes="ov-form" Classes.lost="{Binding Lost}"><TextBlock Text="{Binding Letter}" /></Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Grid.Column="2" MinWidth="59" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasChange}">
+                          <TextBlock Classes="ov-value" Classes.good="{Binding Gained}" Classes.bad="{Binding Lost}" FontSize="11" HorizontalAlignment="Right" Text="{Binding Change}" />
+                          <TextBlock Classes="ov-note" FontSize="10" HorizontalAlignment="Right" Text="{Binding ChangeGames}" />
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+
+            <Border Classes="ov-card" IsVisible="{Binding HasTopHeroes}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" Text="{Binding TopHeroesTitle}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="ov-note" Margin="6,0,0,0" Text="{gui:T 'Last 90 days'}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding YourTopHeroes}" ItemTemplate="{StaticResource HeroStatRow}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <!-- The patch's heroes in the mode -->
+            <Border Classes="ov-card" IsVisible="{Binding HasMeta}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" Text="{Binding MetaTitle}" />
+                  <TextBlock Grid.Column="1" Classes="ov-note" Text="{Binding MenuMode}" />
+                </Grid>
+                <Border Classes="ov-switch">
+                  <UniformGrid Rows="1" ColumnSpacing="4">
+                    <Button Classes="ov-switch-item" Classes.active="{Binding MetaByWinRate}" HorizontalAlignment="Stretch"
+                            Command="{Binding PickMetaCommand}" CommandParameter="win_rate" Content="{gui:T 'Win rate'}" />
+                    <Button Classes="ov-switch-item" Classes.active="{Binding MetaByPicked}" HorizontalAlignment="Stretch"
+                            Command="{Binding PickMetaCommand}" CommandParameter="picked" Content="{gui:T 'Most picked'}" />
+                    <Button Classes="ov-switch-item" Classes.active="{Binding MetaByBanned}" HorizontalAlignment="Stretch" IsVisible="{Binding MetaHasBans}"
+                            Command="{Binding PickMetaCommand}" CommandParameter="banned" Content="{gui:T 'Most banned'}" />
+                  </UniformGrid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding MetaHeroes}" ItemTemplate="{StaticResource HeroStatRow}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="ov-card" IsVisible="{Binding HasRecentMatches}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" Text="{gui:T 'Recent matches'}" />
+                  <Button Grid.Column="1" Classes="ov-link" Command="{Binding OpenHistoryCommand}" Content="{gui:T 'View all'}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding RecentMatches}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:OverlayViewModel+RecentMatchView">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <c:HeroPortrait Width="28" Height="28" Hero="{Binding Short}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Margin="10,0" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Hero}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="ov-note" Text="{Binding Where}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Classes="ov-value" Classes.good="{Binding Gained}" Classes.bad="{Binding Lost}" Classes.typical="{Binding Even}"
+                                     HorizontalAlignment="Right" Text="{Binding Change}" IsVisible="{Binding HasChange}" />
+                          <TextBlock Classes="ov-note" HorizontalAlignment="Right" Text="{Binding Result}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Draft -->
+          <StackPanel Spacing="10" IsVisible="{Binding OnDraft}">
+            <!-- No draft in this mode -->
+            <Border Classes="ov-card" Padding="12,28,12,24" IsVisible="{Binding !HasDraft}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon"><Path Data="{StaticResource OverlayIconBolt}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'No draft in this mode'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'Heroes are picked before the queue. Player scouting starts on the loading screen.'}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Waiting for the draft, or its first ban -->
+            <Border Classes="ov-card" Padding="12,28,12,24">
+              <Border.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="HasDraft" />
+                  <Binding Path="WaitingForDraft" />
+                </MultiBinding>
+              </Border.IsVisible>
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon grey"><Path Data="{StaticResource OverlayIconBan}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'Waiting for the first ban'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'Bans, picks and suggestions appear as soon as they show on screen.'}" />
+              </StackPanel>
+            </Border>
+
+            <!-- The map, the step and the board -->
+            <Border Classes="ov-card" IsVisible="{Binding !WaitingForDraft}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Path Data="{StaticResource OverlayIconMap}" Width="13" Height="13" Stretch="Uniform" Fill="{StaticResource OverlaySubtextBrush}"
+                        VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="1" Classes="ov-title" Text="{Binding MapName}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Classes="ov-note" Margin="8,0,0,0" Text="{Binding MapNote}" VerticalAlignment="Center" />
+                </Grid>
+                <Border Classes="ov-banner">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Data="{StaticResource OverlayIconUsers}" Width="12" Height="12" Stretch="Uniform" Fill="{StaticResource OverlayTealBrush}"
+                          VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{Binding StepTitle}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="ov-note" Text="{Binding StepCount}" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <!-- The enemy's side mirrors yours: the bans sit against the name on both -->
+                <UniformGrid Rows="1" ColumnSpacing="16">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <Ellipse Width="8" Height="8" Fill="{StaticResource OverlayTealBrush}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{gui:T 'Your team'}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                        <Path Data="{StaticResource OverlayIconBan}" Width="12" Height="12" Stretch="Uniform" Fill="{StaticResource OverlaySubtextBrush}" VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding YourDraft.Bans}" ItemsPanel="{StaticResource SlotRow}" ItemTemplate="{StaticResource DraftBan}" />
+                      </StackPanel>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding YourDraft.Picks}" ItemsPanel="{StaticResource PickRow}" ItemTemplate="{StaticResource DraftPick}" />
+                  </StackPanel>
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" HorizontalAlignment="Right">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ItemsControl ItemsSource="{Binding EnemyDraft.Bans}" ItemsPanel="{StaticResource SlotRow}" ItemTemplate="{StaticResource DraftBan}" />
+                        <Path Data="{StaticResource OverlayIconBan}" Width="12" Height="12" Stretch="Uniform" Fill="{StaticResource OverlaySubtextBrush}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" MinWidth="56" TextAlignment="Right" FontSize="12" FontWeight="SemiBold" Text="{gui:T 'Enemy'}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{StaticResource OverlayRedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding EnemyDraft.Picks}" ItemsPanel="{StaticResource PickRow}" ItemTemplate="{StaticResource DraftPick}" />
+                  </StackPanel>
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+
+            <!-- Your team's best three for its next pick or ban -->
+            <Border Classes="ov-card" IsVisible="{Binding ShowsSuggestions}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" Text="{Binding SuggestionsTitle}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="ov-switch small" IsVisible="{Binding HasBothSuggestions}">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                      <Button Classes="ov-switch-item" Classes.active="{Binding !ShowBans}"
+                              Command="{Binding PickSuggestionKindCommand}" CommandParameter="pick" Content="{gui:T 'Pick'}" />
+                      <Button Classes="ov-switch-item" Classes.active="{Binding ShowBans}"
+                              Command="{Binding PickSuggestionKindCommand}" CommandParameter="ban" Content="{gui:T 'Ban'}" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Suggestions}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:OverlayViewModel+SuggestionView">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <c:HeroPortrait Width="40" Height="40" Hero="{Binding Short}" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="5">
+                          <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Classes="ov-name" Text="{Binding Hero}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="ov-note" Margin="6,0" Text="{Binding Role}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                              <TextBlock Classes="ov-value" Text="{Binding Value}" />
+                              <TextBlock Classes="ov-note" Text="{Binding Label}" IsVisible="{Binding HasLabel}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Chips}" ItemsPanel="{StaticResource ChipRow}" ItemTemplate="{StaticResource DraftChip}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="ov-card">
+              <Border.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="DraftStarted" />
+                  <Binding Path="HasComposition" />
+                </MultiBinding>
+              </Border.IsVisible>
+              <StackPanel Spacing="10">
+                <TextBlock Classes="ov-head" Text="{gui:T 'Team composition'}" />
+                <ItemsControl ItemsSource="{Binding Composition}" ItemsPanel="{StaticResource ChipRow}" ItemTemplate="{StaticResource DraftChip}" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="ov-card" IsVisible="{Binding ShowsBestOnMap}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="ov-head" Text="{Binding BestOnMapTitle}" />
+                  <TextBlock Grid.Column="1" Classes="ov-note" Text="{gui:T 'Not picked yet'}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding BestOnMap}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="8" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:OverlayViewModel+HeroRow">
+                      <Border Background="{StaticResource OverlayLvl3Brush}" CornerRadius="8" Padding="2,8">
+                        <StackPanel Spacing="4">
+                          <c:HeroPortrait Width="32" Height="32" Hero="{Binding Short}" HorizontalAlignment="Center" />
+                          <TextBlock FontSize="11" FontWeight="Medium" Text="{Binding Hero}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="ov-value" FontSize="12" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Figure}" TextAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Loading and In match: the ten players -->
+          <StackPanel Spacing="10" IsVisible="{Binding OnPlayers}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Grid.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                  <Binding Path="OnInMatch" />
+                  <Binding Path="MapName" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                </MultiBinding>
+              </Grid.IsVisible>
+              <Path Data="{StaticResource OverlayIconMap}" Width="12" Height="12" Stretch="Uniform" Fill="{StaticResource OverlaySubtextBrush}"
+                    VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding MapName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Grid.Column="1" Classes="ov-name" Text="{Binding MapName}" VerticalAlignment="Center" />
+              <Border Grid.Column="2" Classes="ov-chip small" Background="{StaticResource OverlayLvl2Brush}">
+                <Border.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="OnInMatch" />
+                    <Binding Path="HideHint" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                  </MultiBinding>
+                </Border.IsVisible>
+                <TextBlock FontSize="10" Text="{Binding HideHint}" />
+              </Border>
+            </Grid>
+            <TextBlock Classes="ov-note" TextWrapping="Wrap" IsVisible="{Binding ShowsTeams}"
+                       Text="{gui:T 'Players are matched to heroes about 2 min into the match'}" />
+
+            <!-- Fetching: each team's card with five skeleton rows -->
+            <StackPanel Spacing="10" IsVisible="{Binding FetchingRows}">
+              <Border Classes="ov-card">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OverlayTealBrush}" />
+                    <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{gui:T 'Your team'}" />
+                    <TextBlock Grid.Column="2" Classes="ov-note" Text="{gui:T 'Fetching...'}" />
+                  </Grid>
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SkeletonTeam}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="ov-card">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OverlayRedBrush}" />
+                    <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{gui:T 'Enemy'}" />
+                    <TextBlock Grid.Column="2" Classes="ov-note" Text="{gui:T 'Fetching...'}" />
+                  </Grid>
+                  <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SkeletonTeam}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Nobody yet -->
+            <Border Classes="ov-card" Padding="12,28,12,24" IsVisible="{Binding NoPlayersYet}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon"><Path Data="{StaticResource OverlayIconUsers}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'No players yet'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'The ten players show here as soon as the loading screen appears.'}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Loading: each player's overall stats -->
+            <Border Classes="ov-card" Padding="12,28,12,24" IsVisible="{Binding ShowsScoutingOff}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon grey"><Path Data="{StaticResource OverlayIconUsers}" /></Border>
+                <TextBlock Classes="ov-notice" Text="{gui:T 'Player scouting is turned off'}" />
+                <TextBlock Classes="ov-note ov-notice-text" Text="{gui:T 'Turn it on in Settings to see the ten players here.'}" />
+              </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Teams}" IsVisible="{Binding ShowsTeams}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:OverlayViewModel+TeamView">
+                  <Border Classes="ov-card">
+                    <StackPanel>
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Fill="{StaticResource OverlayTealBrush}" IsVisible="{Binding IsAlly}" />
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Fill="{StaticResource OverlayRedBrush}" IsVisible="{Binding IsEnemy}" />
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Fill="{StaticResource OverlaySubtextBrush}" IsVisible="{Binding IsUnknown}" />
+                        <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Text="{Binding Title}" />
+                        <TextBlock Grid.Column="2" Classes="ov-note" Text="{Binding Summary}" />
+                      </Grid>
+                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,4" IsVisible="{Binding HasPicks}">
+                        <TextBlock Classes="ov-note" Text="{gui:T 'Picked in draft'}" VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Picks}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <c:HeroPortrait Width="20" Height="20" Hero="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <ItemsControl Classes="ov-rows" ItemsSource="{Binding Players}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:OverlayViewModel+PlayerRow">
+                            <Border Classes="ov-row">
+                              <Grid ColumnDefinitions="*,64,78">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                  <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left">
+                                    <TextBlock Classes="ov-name" Classes.ov-you="{Binding You}" MaxWidth="190" Text="{Binding Player}" TextTrimming="CharacterEllipsis" />
+                                    <c:SiteImage Grid.Column="1" Width="16" Height="16" Margin="6,0,0,0" Party="{Binding Party}" IsVisible="{Binding HasParty}"
+                                                 ToolTip.Tip="{gui:T 'Partied in their recent games'}" />
+                                  </Grid>
+                                  <TextBlock FontSize="11" IsVisible="{Binding HasData}">
+                                    <Run Text="{Binding RankName, Mode=OneWay}" Foreground="{Binding RankBrush}" FontWeight="SemiBold" /><Run Text="{Binding RankLine}" Foreground="{StaticResource OverlaySubtextBrush}" />
+                                  </TextBlock>
+                                  <TextBlock FontSize="11" Foreground="{StaticResource OverlaySubtextDisabledBrush}" IsVisible="{Binding !HasData}"
+                                             Text="{gui:T 'No public data yet'}" />
+                                  <Border Classes="ov-chip small party" HorizontalAlignment="Left" IsVisible="{Binding HasTogether}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                      <Path Data="{StaticResource OverlayIconLink}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" />
+                                      <TextBlock Text="{Binding TogetherText}" />
+                                    </StackPanel>
+                                  </Border>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding HasData}">
+                                  <TextBlock FontSize="12" HorizontalAlignment="Right" Text="{Binding WinRateText}"
+                                             Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" />
+                                  <TextBlock Classes="ov-note" FontSize="10" HorizontalAlignment="Right" Text="{Binding Games}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="ov-note" Foreground="{StaticResource OverlaySubtextDisabledBrush}" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasData}" />
+                                <ItemsControl Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding TopHeroes}" VerticalAlignment="Center">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                      <c:HeroPortrait Width="22" Height="22" Margin="2,0,0,0" Hero="{Binding}" HideUntilLoaded="True" />
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- In match: the build for your hero, and each player on theirs -->
+            <StackPanel Spacing="8" IsVisible="{Binding OnInMatch}">
+              <Border Classes="ov-banner" Background="{StaticResource OverlayLvl1Brush}" Padding="12,10" IsVisible="{Binding ShowsHeroesNote}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Path Data="{StaticResource OverlayIconClock}" Width="12" Height="12" Stretch="Uniform" Fill="{StaticResource OverlayTealBrush}"
+                        VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="1" Classes="ov-note" TextWrapping="Wrap"
+                             Text="{gui:T 'Heroes and map are added about 2 min into the match. Until then each player shows their overall stats.'}" />
+                </Grid>
+              </Border>
+
+              <Border Classes="ov-card" IsVisible="{Binding ShowsBuild}">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="ov-head" Text="{Binding BuildTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="ov-code" Click="CopyCode_Click" IsVisible="{Binding HasBuild}"
+                            ToolTip.Tip="{gui:T 'Copy the build, to paste in the game chat'}" AutomationProperties.Name="{gui:T 'Copy the build, to paste in the game chat'}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Build.Code}" VerticalAlignment="Center" />
+                        <Path Data="{StaticResource OverlayIconCopy}" IsVisible="{Binding !CodeCopied}" />
+                        <Path Data="{StaticResource OverlayIconCheck}" IsVisible="{Binding CodeCopied}" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                  <TextBlock Classes="ov-note" FontSize="12" TextWrapping="Wrap" Text="{Binding BuildNote}" IsVisible="{Binding !HasBuild}" />
+                  <ItemsControl ItemsSource="{Binding Build.Talents}" IsVisible="{Binding HasBuild}" Margin="-3,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:OverlayViewModel+TalentView">
+                        <StackPanel Spacing="3" Margin="3,0" Background="Transparent" ToolTip.ShowDelay="150" ToolTip.Placement="Top">
+                          <ToolTip.Tip>
+                            <ToolTip Classes="ov-talent" Content="{Binding}" ContentTemplate="{StaticResource TalentTip}" />
+                          </ToolTip.Tip>
+                          <c:SiteImage Radius="8" Talent="{Binding Icon}" />
+                          <TextBlock Classes="ov-head" FontSize="10" HorizontalAlignment="Center" Text="{Binding Level}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasBuild}">
+                    <TextBlock Classes="ov-note" Text="{gui:T 'Win rate'}" VerticalAlignment="Center" />
+                    <TextBlock Classes="ov-value" Classes.good="{Binding Build.Good}" Classes.bad="{Binding Build.Bad}" FontSize="12" Text="{Binding Build.WinRateText}" />
+                    <TextBlock Classes="ov-note" Text="{Binding Build.GamesText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding MatchTeams}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:OverlayViewModel+MatchTeamView">
+                    <Border Classes="ov-card" Padding="12,10,12,8">
+                      <StackPanel>
+                        <Grid ColumnDefinitions="Auto,*">
+                          <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Fill="{StaticResource OverlayTealBrush}" IsVisible="{Binding IsAlly}" />
+                          <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Fill="{StaticResource OverlayRedBrush}" IsVisible="{Binding IsEnemy}" />
+                          <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Fill="{StaticResource OverlaySubtextBrush}" IsVisible="{Binding IsUnknown}" />
+                          <TextBlock Grid.Column="1" Classes="ov-head" Text="{Binding Title}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Players}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+MatchRow">
+                              <Border Classes="ov-match-row" Classes.you="{Binding Marked}">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                  <c:HeroPortrait Width="32" Height="32" Margin="0,0,8,0" Hero="{Binding Short}" Dashed="{Binding HeroUnknown}" />
+                                  <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto" HorizontalAlignment="Left">
+                                      <TextBlock Classes="ov-name" MaxWidth="180" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                      <Border Grid.Column="1" Classes="ov-chip small" Classes.quest="{Binding IsNew}" Classes.teal="{Binding IsMain}"
+                                              Margin="6,0,0,0" IsVisible="{Binding HasLevel}" VerticalAlignment="Center">
+                                        <TextBlock FontSize="10" Text="{Binding LevelText}" />
+                                      </Border>
+                                      <c:SiteImage Grid.Column="2" Width="16" Height="16" Margin="6,0,0,0" Party="{Binding Party}" IsVisible="{Binding HasParty}"
+                                                   ToolTip.Tip="{gui:T 'Partied in their recent games'}" />
+                                    </Grid>
+                                    <TextBlock Classes="ov-note" TextTrimming="CharacterEllipsis" IsVisible="{Binding !NoData}"><Run Text="{Binding PlayerText, Mode=OneWay}" /><Run Text="{Binding RankName, Mode=OneWay}" Foreground="{Binding RankBrush, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                                    <TextBlock FontSize="11" Foreground="{StaticResource OverlaySubtextDisabledBrush}" IsVisible="{Binding NoData}"
+                                               Text="{gui:T 'No public data yet'}" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="2" Spacing="1" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasWinRate}">
+                                    <TextBlock Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" FontSize="12" HorizontalAlignment="Right" Text="{Binding WinRateText}" />
+                                    <TextBlock Classes="ov-note" FontSize="10" HorizontalAlignment="Right" Text="{Binding GamesText}" IsVisible="{Binding HeroKnown}" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="2" Spacing="1" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding NoDataOnHero}">
+                                    <TextBlock Classes="ov-head" FontSize="11" Foreground="{StaticResource OverlaySubtextDisabledBrush}" HorizontalAlignment="Right" Text="{gui:T 'No data'}" />
+                                    <TextBlock Classes="ov-note" FontSize="10" HorizontalAlignment="Right" Text="{gui:T 'on this hero'}" />
+                                  </StackPanel>
+                                  <TextBlock Grid.Column="2" Classes="ov-note" Foreground="{StaticResource OverlaySubtextDisabledBrush}" Text="—" VerticalAlignment="Center" IsVisible="{Binding ShowDash}" />
+                                  <StackPanel Grid.Column="2" Spacing="5" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding StatsLoading}">
+                                    <Border Classes="ov-skel" Width="36" HorizontalAlignment="Right" />
+                                    <Border Classes="ov-skel" Width="52" Height="8" HorizontalAlignment="Right" />
+                                  </StackPanel>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- After -->
+          <StackPanel Spacing="10" IsVisible="{Binding OnAfter}">
+            <!-- The match is over, its replay isn't read yet -->
+            <Border Classes="ov-card" Padding="12,28,12,24" IsVisible="{Binding WaitingForResult}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon">
+                  <Viewbox Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="False">
+                    <Canvas Classes="ov-hourglass" Classes.run="{Binding WaitingForResult}" Width="384" Height="512">
+                      <Path Stretch="None" MaxWidth="Infinity" MaxHeight="Infinity" Data="{StaticResource OverlayIconHourglassEmpty}" />
+                      <Path Classes="top" Canvas.Left="113.6" Canvas.Top="74" Stretch="None" MaxWidth="Infinity" MaxHeight="Infinity" Data="{StaticResource OverlayIconSandTop}" />
+                      <Path Classes="bottom" Canvas.Left="113.6" Canvas.Top="316.1" Stretch="None" MaxWidth="Infinity" MaxHeight="Infinity" Data="{StaticResource OverlayIconSandBottom}" />
+                      <Rectangle Canvas.Left="180.5" Canvas.Top="196" Width="23" Height="200" Opacity="0" Fill="{StaticResource OverlayTealBrush}" />
+                    </Canvas>
+                  </Viewbox>
+                </Border>
+                <TextBlock FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'Game over'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'Waiting for the replay. Results usually arrive in about a minute.'}" />
+                <Border Width="220" Height="4" CornerRadius="2" Background="{StaticResource OverlayLvl3Brush}" ClipToBounds="True" HorizontalAlignment="Center">
+                  <Border Classes="ov-progress-run" Classes.run="{Binding WaitingForResult}" Width="80" Height="4" CornerRadius="2" Background="{StaticResource OverlayTealBrush}" HorizontalAlignment="Left" />
+                </Border>
+              </StackPanel>
+            </Border>
+            <Border Classes="ov-card" IsVisible="{Binding WaitingForResult}">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="ov-head" Text="{gui:T 'Result'}" />
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <Border Classes="ov-skel" Width="24" Height="24" />
+                  <Border Grid.Column="1" Classes="ov-skel" Width="140" Margin="8,0,0,0" />
+                  <Border Grid.Column="3" Classes="ov-skel" Width="48" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- The replay never came, or couldn't be read -->
+            <Border Classes="ov-card" Padding="12,28,12,24" MinHeight="620" IsVisible="{Binding ResultMissing}">
+              <StackPanel Spacing="8" VerticalAlignment="Center">
+                <Border Classes="ov-empty-icon grey"><Path Data="{StaticResource OverlayIconBan}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'Results are not available'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'The replay for this match could not be read. If it is uploaded later, you will find it on Heroes Profile.'}" />
+              </StackPanel>
+            </Border>
+
+            <!-- The result -->
+            <ContentControl Content="{Binding Result}" IsVisible="{Binding HasResult}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="vm:OverlayViewModel+ResultView">
+                  <StackPanel Spacing="8">
+                    <Border Classes="ov-card">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Classes="ov-value" Classes.good="{Binding IsVictory}" Classes.bad="{Binding IsDefeat}" FontSize="22" Text="{Binding Title}" />
+                          <TextBlock Classes="ov-note" Text="{Binding Match}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding Rating.HasNote}">
+                          <TextBlock Classes="ov-head" FontSize="11" HorizontalAlignment="Right" Text="{gui:T 'MMR change'}" />
+                          <TextBlock FontSize="11" HorizontalAlignment="Right" Foreground="{StaticResource OverlaySubtextDisabledBrush}" Text="{Binding Rating.Note}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding Rating.Known}">
+                          <TextBlock HorizontalAlignment="Right"><Run Text="{Binding Rating.Change}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding Rating.ChangeBrush, Mode=OneWay}" /><Run Text="  " FontSize="8" /><Run Text="{Binding Rating.Mmr}" FontSize="11" Foreground="{StaticResource OverlaySubtextBrush}" /></TextBlock>
+                          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                            <TextBlock FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{Binding Rating.RankBrush}" Text="{Binding Rating.RankName}" />
+                            <c:StatBar Width="70" Height="8" VerticalAlignment="Center" Value="{Binding Rating.ProgressValue}" IsVisible="{Binding Rating.HasProgress}" />
+                            <TextBlock Classes="ov-head" FontSize="10" VerticalAlignment="Center" Text="{Binding Rating.ToNext}" IsVisible="{Binding Rating.HasProgress}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+
+                    <!-- You beside your other games on the hero -->
+                    <Border Classes="ov-card" IsVisible="{Binding HasUsual}">
+                      <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="*,44,52,60">
+                          <TextBlock Classes="ov-head" Text="{Binding UsualTitle}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Classes="ov-note" HorizontalAlignment="Right" VerticalAlignment="Bottom" Text="{gui:T 'Match'}" />
+                          <TextBlock Grid.Column="2" Classes="ov-note" HorizontalAlignment="Right" VerticalAlignment="Bottom" Text="{gui:T 'Usual'}" />
+                          <TextBlock Grid.Column="3" Classes="ov-note" Margin="8,0,0,0" VerticalAlignment="Bottom" Text="{gui:T 'Diff'}" Background="Transparent" ToolTip.Tip="{gui:T 'Your usual is the average of your earlier games on this hero in this mode, scaled to the length of this match. Grey: within your normal range.'}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Usual}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+UsualRow">
+                              <Grid ColumnDefinitions="*,44,52,60">
+                                <TextBlock Classes="ov-note" FontSize="12" Text="{Binding Label}" />
+                                <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" Text="{Binding Match}" />
+                                <TextBlock Grid.Column="2" Classes="ov-note" FontSize="12" HorizontalAlignment="Right" Text="{Binding Usual}" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                                  <TextBlock Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Classes.typical="{Binding Neutral}" FontSize="11" Text="{Binding Arrow}" IsVisible="{Binding HasDifference}" />
+                                  <TextBlock Classes="ov-value" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Classes.typical="{Binding Neutral}" FontSize="11" Text="{Binding DifferenceText}" />
+                                </StackPanel>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <!-- Signed out, or too few games on the hero -->
+                    <Border Classes="ov-card" IsVisible="{Binding ShowsTotals}">
+                      <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="ov-head" Text="{gui:T 'Team totals'}" />
+                          <TextBlock Grid.Column="1" Classes="ov-note" VerticalAlignment="Center" Text="{Binding TotalsNote}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Totals}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+TotalRow">
+                              <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                                <TextBlock Classes="ov-note" FontSize="12" Text="{Binding Label}" />
+                                <TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OverlayTealBrush}" Text="{Binding Yours}" />
+                                <TextBlock Grid.Column="2" Classes="ov-note" FontSize="12" Margin="8,0" Text="/" />
+                                <TextBlock Grid.Column="3" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OverlayRedBrush}" Text="{Binding Theirs}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <Border Classes="ov-card" IsVisible="{Binding HasTalents}">
+                      <StackPanel Spacing="6">
+                        <TextBlock Classes="ov-head" Text="{Binding TalentsTitle}" />
+                        <ItemsControl ItemsSource="{Binding Talents}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+TalentView">
+                              <Border Background="Transparent" HorizontalAlignment="Center" ToolTip.ShowDelay="150" ToolTip.Placement="Top">
+                                <ToolTip.Tip>
+                                  <ToolTip Classes="ov-talent" Content="{Binding}" ContentTemplate="{StaticResource TalentTip}" />
+                                </ToolTip.Tip>
+                                <c:SiteImage Width="32" Height="32" Radius="5.7" Talent="{Binding Icon}" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <Border Classes="ov-card" IsVisible="{Binding HasStandouts}">
+                      <StackPanel Spacing="10">
+                        <TextBlock Classes="ov-head" Text="{gui:T 'Standouts'}" />
+                        <ItemsControl ItemsSource="{Binding Standouts}" Margin="0,0,-14,-6">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+StandoutView">
+                              <Border Classes="ov-chip" Margin="0,0,14,6">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                  <Panel Width="10" Height="10" VerticalAlignment="Center">
+                                    <Path Classes="ov-standout" Data="{StaticResource OverlayIconCrown}" Fill="{StaticResource OverlayQuestBrush}" IsVisible="{Binding IsMvp}" />
+                                    <Path Classes="ov-standout" Data="{StaticResource OverlayIconCrosshairs}" Fill="{StaticResource OverlayTealBrush}" IsVisible="{Binding IsDamage}" />
+                                    <Path Classes="ov-standout" Data="{StaticResource OverlayIconTrophy}" Fill="{StaticResource OverlayGreenBrush}" IsVisible="{Binding IsBest}" />
+                                    <Path Classes="ov-standout" Data="{StaticResource OverlayIconExclamation}" Fill="{StaticResource OverlayRedBrush}" IsVisible="{Binding IsDeaths}" />
+                                  </Panel>
+                                  <TextBlock Text="{Binding Text}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+
+                    <!-- Kills / assists / deaths -->
+                    <Border Classes="ov-card">
+                      <StackPanel Spacing="10">
+                        <TextBlock Classes="ov-head" Text="{gui:T 'Scoreboard'}" />
+                        <ItemsControl ItemsSource="{Binding Scoreboard}" Margin="-6,0">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OverlayViewModel+ScoreTeamView">
+                              <StackPanel Spacing="4" Margin="6,0">
+                                <StackPanel Orientation="Horizontal" Margin="4,0,0,2">
+                                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OverlayTealBrush}" IsVisible="{Binding IsAlly}" />
+                                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OverlayRedBrush}" IsVisible="{Binding IsEnemy}" />
+                                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OverlaySubtextBrush}" IsVisible="{Binding IsUnknown}" />
+                                  <TextBlock Classes="ov-head" Text="{Binding Title}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Players}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:OverlayViewModel+ScoreRow">
+                                      <Border Classes="ov-score-row" Classes.you="{Binding You}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                          <c:HeroPortrait Width="22" Height="22" Margin="0,0,6,0" Hero="{Binding Short}" />
+                                          <TextBlock Grid.Column="1" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Hero}" />
+                                          <TextBlock Grid.Column="2" Classes="ov-kda" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"><Run Text="{Binding Kills, Mode=OneWay}" Foreground="{StaticResource OverlayGreenBrush}" /><Run Text=" / " Foreground="{StaticResource OverlaySubtextDisabledBrush}" /><Run Text="{Binding Assists, Mode=OneWay}" /><Run Text=" / " Foreground="{StaticResource OverlaySubtextDisabledBrush}" /><Run Text="{Binding Deaths, Mode=OneWay}" Foreground="{StaticResource OverlayRedBrush}" /></TextBlock>
+                                        </Grid>
+                                      </Border>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <Button Classes="ov-wide" Margin="0,-2,0,0" Command="{Binding OpenMatchCommand}" IsVisible="{Binding HasResult}">
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                <TextBlock Text="{gui:T 'Open full match on Heroes Profile'}" />
+                <Path Data="{StaticResource OverlayIconExternal}" />
+              </StackPanel>
+            </Button>
+
+            <!-- Nothing yet -->
+            <Border Classes="ov-card" Padding="12,28,12,24" IsVisible="{Binding NoResultYet}">
+              <StackPanel Spacing="8">
+                <Border Classes="ov-empty-icon"><Path Data="{StaticResource OverlayIconHourglass}" /></Border>
+                <TextBlock FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Text="{gui:T 'No match yet'}" />
+                <TextBlock Classes="ov-note" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" LineHeight="17"
+                           Text="{gui:T 'The result shows here about a minute after the game.'}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+
+      <!-- Footer: how things stand, and who's signed in (or the sign-in) -->
+      <Border Grid.Row="3" IsVisible="{Binding ShowsTabs}" Background="{StaticResource OverlayLvlM1Brush}"
+              BorderBrush="{StaticResource OverlayLineBrush}" BorderThickness="0,1,0,0" Padding="12,8">
+        <Panel>
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding SignedIn}">
+            <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="8,0" Classes="ov-note" Text="{Binding FooterStatus}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Path Grid.Column="2" Data="{StaticResource OverlayIconUser}" Width="10" Height="10" Stretch="Uniform"
+                  Fill="{StaticResource OverlaySubtextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="3" FontSize="11" FontWeight="Medium" Text="{Binding Account}" VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !SignedIn}">
+            <Path Data="{StaticResource OverlayIconLock}" Width="10" Height="10" Stretch="Uniform"
+                  Fill="{StaticResource OverlaySubtextBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="8,0" Classes="ov-note" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="{gui:T 'Sign in to see your own stats'}" />
+            <Button Grid.Column="2" Classes="ov-signin" Command="{Binding Settings.SignInCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Data="{StaticResource OverlayIconSignIn}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" />
+                <TextBlock Text="{gui:T 'Sign in with Battle.net'}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Panel>
+      </Border>
     </Grid>
   </Border>
 </UserControl>

@@ -13,25 +13,38 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         /// <summary>The player moved the panel; the host keeps where, as a fraction of the game window.</summary>
         public event EventHandler PanelMoved;
 
+        /// <summary>Another card, or the pill, of another size.</summary>
+        public event EventHandler PanelResized;
+
+        /// <summary>The panel is being dragged over the game: it isn't to be put back meanwhile.</summary>
+        public bool Dragging => _dragFrom != null;
+
         private Point? _dragFrom;
         private Point _panelFrom;
 
         public OverlayWindow()
         {
             InitializeComponent();
-            Panel.HeaderPressed += Header_Pressed;
-            Panel.HeaderControl.PointerMoved += Header_Moved;
-            Panel.HeaderControl.PointerReleased += Header_Released;
+            foreach (var header in new[] { Full.HeaderControl, Compact.HeaderControl }) {
+                header.PointerPressed += Header_Pressed;
+                header.PointerMoved += Header_Moved;
+                header.PointerReleased += Header_Released;
+            }
             // A Canvas has no size of its own, so docked (the window sized to its content) it takes the panel's
-            Panel.SizeChanged += (_, e) => {
+            Holder.SizeChanged += (_, e) => {
                 if (!OverGame) {
                     Surface.Width = e.NewSize.Width;
                     Surface.Height = e.NewSize.Height;
                 }
+                PanelResized?.Invoke(this, EventArgs.Empty);
             };
         }
 
-        public OverlayPanel PanelControl => Panel;
+        /// <summary>What shows, whichever it is: the full panel, a card or the pill.</summary>
+        public Control PanelControl => Holder;
+
+        /// <summary>The height there's room for, in the window's units: a big size isn't taller than the screen or the game.</summary>
+        public void LimitHeight(double height) => Full.LimitHeight(Math.Max(200, height / ((DataContext as ViewModels.OverlayViewModel)?.Settings.Scale ?? 1)));
 
         /// <summary>Docked: the window is the panel. Over the game: the window takes the size the host gives it.</summary>
         public void SetOverGame(bool overGame)
@@ -42,33 +55,33 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
                 Surface.Width = double.NaN;
                 Surface.Height = double.NaN;
             } else {
-                Canvas.SetLeft(Panel, 0);
-                Canvas.SetTop(Panel, 0);
-                Surface.Width = Panel.Bounds.Width > 0 ? Panel.Bounds.Width : Panel.Width;
-                Surface.Height = Panel.Bounds.Height > 0 ? Panel.Bounds.Height : double.NaN;
+                Canvas.SetLeft(Holder, 0);
+                Canvas.SetTop(Holder, 0);
+                Surface.Width = Holder.Bounds.Width > 0 ? Holder.Bounds.Width : Holder.Width;
+                Surface.Height = Holder.Bounds.Height > 0 ? Holder.Bounds.Height : double.NaN;
             }
         }
 
         /// <summary>Over the game: where the panel sits inside the window, in its own units.</summary>
         public void PlacePanel(double left, double top)
         {
-            Canvas.SetLeft(Panel, left);
-            Canvas.SetTop(Panel, top);
+            Canvas.SetLeft(Holder, left);
+            Canvas.SetTop(Holder, top);
         }
 
-        public Point PanelPosition => new Point(Canvas.GetLeft(Panel), Canvas.GetTop(Panel));
+        public Point PanelPosition => new Point(Canvas.GetLeft(Holder), Canvas.GetTop(Holder));
 
         /// <summary>The panel's rectangle on screen, in screen pixels: what takes clicks when over the game.</summary>
         public PixelRect PanelOnScreen()
         {
-            var topLeft = Panel.PointToScreen(new Point(0, 0));
-            var bottomRight = Panel.PointToScreen(new Point(Panel.Bounds.Width, Panel.Bounds.Height));
+            var topLeft = Holder.PointToScreen(new Point(0, 0));
+            var bottomRight = Holder.PointToScreen(new Point(Holder.Bounds.Width, Holder.Bounds.Height));
             return new PixelRect(topLeft, bottomRight);
         }
 
         private void Header_Pressed(object sender, PointerPressedEventArgs e)
         {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || (DataContext as ViewModels.OverlayViewModel)?.Pinned == true) {
                 return;
             }
             if (!OverGame) {
@@ -79,7 +92,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             }
             _dragFrom = e.GetPosition(Surface);
             _panelFrom = PanelPosition;
-            e.Pointer.Capture(Panel.HeaderControl);
+            e.Pointer.Capture((IInputElement)sender);
         }
 
         private void Header_Moved(object sender, PointerEventArgs e)
@@ -88,8 +101,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
                 return;
             }
             var now = e.GetPosition(Surface);
-            var left = Math.Clamp(_panelFrom.X + now.X - from.X, 0, Math.Max(0, Bounds.Width - Panel.Bounds.Width));
-            var top = Math.Clamp(_panelFrom.Y + now.Y - from.Y, 0, Math.Max(0, Bounds.Height - Panel.Bounds.Height));
+            var left = Math.Clamp(_panelFrom.X + now.X - from.X, 0, Math.Max(0, Bounds.Width - Holder.Bounds.Width));
+            var top = Math.Clamp(_panelFrom.Y + now.Y - from.Y, 0, Math.Max(0, Bounds.Height - Holder.Bounds.Height));
             PlacePanel(left, top);
         }
 

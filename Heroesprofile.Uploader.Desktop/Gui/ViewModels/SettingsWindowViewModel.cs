@@ -60,7 +60,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         /// The main window's sizes - AppConfig.UiScales, the one list of them - and Theme 2's place for the title
         /// bar's 0.5x/0.75x/1x/1.5x/2x buttons.
         /// </summary>
-        public SizeChoice[] Sizes { get; } = AppConfig.UiScales
+        public SizeChoice[] Sizes { get; } = SizeChoices();
+
+        internal static SizeChoice[] SizeChoices() => AppConfig.UiScales
             .Select(s => new SizeChoice(s.ToString(System.Globalization.CultureInfo.InvariantCulture) + "x", s))
             .ToArray();
 
@@ -84,11 +86,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             readRanks = RankReading.IsAvailable && config.ReadRanks;
             showCaptureOutline = config.ShowCaptureOutline;
             showOverlay = RankReading.IsAvailable && config.ShowOverlay;
-            hideOverlayInMatch = config.HideOverlayInMatch;
             overlayTestPlayers = config.OverlayTestPlayers;
             overlayTestDraft = config.OverlayTestDraft;
-            overlayOverGame = string.Equals(config.OverlayStyle, "Over", StringComparison.OrdinalIgnoreCase);
-            signedInAs = config.OverlayToken == null ? null : config.OverlayBattleTag;
+            overlayTestQuickMatch = config.OverlayTestQuickMatch;
             showPreReleases = config.AllowPreReleases;
             twitchUploaderKey = config.TwitchUploaderKey ?? "";
             webhookUrl = config.WebhookUrl ?? "";
@@ -241,12 +241,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         partial void OnShowOverlayChanged(bool value) => _main.ApplyShowOverlay(value);
 
-        /// <summary>Debug builds only: overlay testing in versus A.I. games (Gui/OverlayTesting).</summary>
-#if DEBUG
-        public bool IsDebugBuild => RankReading.IsAvailable;
-#else
-        public bool IsDebugBuild => false;
-#endif
+        /// <summary>Overlay testing in versus A.I. games (Gui/OverlayTesting): with beta updates on, and in debug builds.</summary>
+        public bool ShowOverlayTesting => RankReading.IsAvailable && _main.Config.OverlayTesting;
 
         [ObservableProperty]
         private bool overlayTestPlayers;
@@ -256,49 +252,28 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         [ObservableProperty]
         private bool overlayTestDraft;
 
-        partial void OnOverlayTestDraftChanged(bool value) => _main.Config.OverlayTestDraft = value;
-
-        [ObservableProperty]
-        private bool hideOverlayInMatch;
-
-        partial void OnHideOverlayInMatchChanged(bool value) => _main.Config.HideOverlayInMatch = value;
-
-        /// <summary>Over the game (clicks pass through around the panel) rather than docked beside it.</summary>
-        [ObservableProperty]
-        private bool overlayOverGame;
-
-        partial void OnOverlayOverGameChanged(bool value) => _main.ApplyOverlayStyle(value ? "Over" : "Docked");
-
-        /// <summary>The Battle.net account the overlay's "you" parts are for; null signed out.</summary>
-        [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsSignedIn), nameof(SignedInText))]
-        private string signedInAs;
-
-        public bool IsSignedIn => SignedInAs != null;
-
-        public string SignedInText => SignedInAs == null ? "" : string.Format(T("Signed in as {0}"), SignedInAs);
-
-        [ObservableProperty]
-        private bool signingIn;
-
-        [RelayCommand]
-        private async Task SignIn()
+        // Versus A.I. can only stand in for one mode at a time
+        partial void OnOverlayTestDraftChanged(bool value)
         {
-            SigningIn = true;
-            try {
-                SignedInAs = await _main.SignInAsync();
-            }
-            finally {
-                SigningIn = false;
+            _main.Config.OverlayTestDraft = value;
+            if (value) {
+                OverlayTestQuickMatch = false;
             }
         }
 
-        [RelayCommand]
-        private async Task SignOut()
+        [ObservableProperty]
+        private bool overlayTestQuickMatch;
+
+        partial void OnOverlayTestQuickMatchChanged(bool value)
         {
-            await _main.SignOutAsync();
-            SignedInAs = null;
+            _main.Config.OverlayTestQuickMatch = value;
+            if (value) {
+                OverlayTestDraft = false;
+            }
         }
+
+        /// <summary>The overlay's other options, shared with its own Settings.</summary>
+        public OverlaySettings Overlay => _main.Overlay;
 
         /// <summary>WPF keeps "Allow beta updates" hidden unless it's already on, or Ctrl+Z is pressed.</summary>
         [ObservableProperty]
@@ -307,7 +282,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         [ObservableProperty]
         private bool allowPreReleases;
 
-        partial void OnAllowPreReleasesChanged(bool value) => _main.Config.AllowPreReleases = value;
+        partial void OnAllowPreReleasesChanged(bool value)
+        {
+            _main.Config.AllowPreReleases = value;
+            OnPropertyChanged(nameof(ShowOverlayTesting));
+        }
 
         public void RevealPreReleases() => ShowPreReleases = true;
 

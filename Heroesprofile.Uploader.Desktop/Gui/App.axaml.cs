@@ -44,6 +44,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui
 
                 _window = new MainWindow { DataContext = _viewModel };
 
+                // Closing this window quits, whatever else is open: the overlay's window is kept while hidden, and as
+                // the last one open it would leave the app running with nothing to bring back.
+                desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                _window.Opened += (_, _) => desktop.MainWindow = _window;
+
                 // Started minimized with "Minimize to tray" on (Start with Windows): straight to the tray,
                 // the window not shown at all until the tray icon opens it. Making it the lifetime's
                 // MainWindow would show it at startup - and a minimized window kept off the taskbar is
@@ -71,10 +76,13 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 var overlayAvailable = RankReading.IsAvailable;
                 if (overlayAvailable) {
                     var overlayItem = new NativeMenuItem(T("Show or hide the overlay"));
-                    overlayItem.Click += (_, _) => RankReading.ToggleOverlay(_viewModel.Config);
+                    overlayItem.Click += (_, _) => RankReading.ToggleOverlay(_viewModel.Overlay);
                     var quitAt = _trayIcon.Menu.Items.IndexOf(_trayIcon.Menu.Items.OfType<NativeMenuItemSeparator>().Last());
                     _trayIcon.Menu.Items.Insert(quitAt, overlayItem);
-                    _window.Opened += (_, _) => RankReading.RegisterOverlayHotkey(_viewModel.Config, _window);
+                    // Now, so it works from a start to the tray too; when it opens, where there's no native window before
+                    RankReading.RegisterOverlayHotkey(_viewModel.Overlay, _window);
+                    _window.Opened += (_, _) => RankReading.RegisterOverlayHotkey(_viewModel.Overlay, _window);
+                    _viewModel.Overlay.PickLanguageWith = _window.PickLanguageFromOverlayAsync;
                 }
 
                 // App.axaml's tray.png is the simplified logo (Linux panels scale it down). Windows picks

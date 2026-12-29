@@ -56,7 +56,7 @@ namespace Heroesprofile.Uploader.Desktop.Platform
         }
 
         // config.json is 0600, the same trust boundary as an SSH key or .netrc.
-        public string ProtectSecret(string secret) => secret ?? "";
-        public string UnprotectSecret(string stored) => stored ?? "";
+        public string ProtectSecret(string name, string secret) => secret ?? "";
+        public string UnprotectSecret(string name, string stored) => stored ?? "";
     }
 }

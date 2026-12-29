@@ -66,12 +66,12 @@ namespace Heroesprofile.Uploader.Desktop.Platform
         // config) is still recognised and read as-is.
         private const string DpapiPrefix = "dpapi:";
 
-        public string ProtectSecret(string secret)
+        public string ProtectSecret(string name, string secret)
         {
             return string.IsNullOrEmpty(secret) ? "" : DpapiPrefix + ProtectToBase64(secret);
         }
 
-        public string UnprotectSecret(string stored)
+        public string UnprotectSecret(string name, string stored)
         {
             if (string.IsNullOrEmpty(stored)) {
                 return "";

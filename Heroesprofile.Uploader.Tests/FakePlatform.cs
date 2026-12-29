@@ -19,6 +19,6 @@ internal sealed class FakePlatform : IPlatform
     public bool SupportsStartOnLogin => false;
     public void SetStartOnLogin(bool enabled) { }
     public string SingleInstanceSocketPath => "instance.sock";
-    public string ProtectSecret(string secret) => secret;
-    public string UnprotectSecret(string stored) => stored;
+    public string ProtectSecret(string name, string secret) => secret;
+    public string UnprotectSecret(string name, string stored) => stored;
 }

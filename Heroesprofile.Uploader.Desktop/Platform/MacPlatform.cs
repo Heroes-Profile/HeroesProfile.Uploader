@@ -87,39 +87,39 @@ namespace Heroesprofile.Uploader.Desktop.Platform
         // config copied over, or the fallback below).
         private const string KeychainMarker = "keychain:";
 
-        // One Keychain item per config folder, so a portable or test home never touches the real one.
-        private string KeychainAccount => $"TwitchUploaderKey ({ConfigDir})";
+        // One Keychain item per secret and config folder, so a portable or test home never touches the real one.
+        private string KeychainAccount(string name) => $"{name} ({ConfigDir})";
 
         /// <summary>
         /// Puts the secret in the login Keychain and leaves only a marker in config.json. If the
         /// Keychain can't be used, keeps it in the 0600 config file as on Linux rather than losing it.
         /// </summary>
-        public string ProtectSecret(string secret)
+        public string ProtectSecret(string name, string secret)
         {
             try {
                 if (string.IsNullOrEmpty(secret)) {
-                    MacKeychain.Delete(KeychainService, KeychainAccount);
+                    MacKeychain.Delete(KeychainService, KeychainAccount(name));
                     return "";
                 }
-                MacKeychain.Set(KeychainService, KeychainAccount, secret);
+                MacKeychain.Set(KeychainService, KeychainAccount(name), secret);
                 return KeychainMarker;
             }
             catch (Exception ex) {
-                _log.Warn(ex, "Could not use the Keychain - keeping the Twitch key in config.json (readable only by you)");
+                _log.Warn(ex, "Could not use the Keychain - keeping {Name} in config.json (readable only by you)", name);
                 return secret ?? "";
             }
         }
 
-        public string UnprotectSecret(string stored)
+        public string UnprotectSecret(string name, string stored)
         {
             if (stored != KeychainMarker) {
                 return stored ?? "";
             }
             try {
-                return MacKeychain.Get(KeychainService, KeychainAccount) ?? "";
+                return MacKeychain.Get(KeychainService, KeychainAccount(name)) ?? "";
             }
             catch (Exception ex) {
-                _log.Warn(ex, "Could not read the Twitch key from the Keychain; it needs entering again");
+                _log.Warn(ex, "Could not read {Name} from the Keychain; it needs entering again", name);
                 return "";
             }
         }

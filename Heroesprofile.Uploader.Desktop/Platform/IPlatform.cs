@@ -54,14 +54,15 @@ namespace Heroesprofile.Uploader.Desktop.Platform
         string SingleInstanceSocketPath { get; }
 
         /// <summary>
-        /// Turns a secret (the Twitch uploader key) into what's stored in config.json. Windows encrypts
+        /// Turns a secret (the Twitch uploader key, the overlay's sign-in token) into what's stored in config.json. Windows encrypts
         /// it for the current user with DPAPI, as the WPF app did; elsewhere the config file itself is
-        /// private to the user (0600) and the value is stored as-is.
+        /// private to the user (0600) and the value is stored as-is. The name says which secret it is:
+        /// macOS keeps each in a Keychain item of its own.
         /// </summary>
-        string ProtectSecret(string secret);
+        string ProtectSecret(string name, string secret);
 
         /// <summary>Reverses <see cref="ProtectSecret"/>. A value that can't be decrypted (another user or machine) comes back empty.</summary>
-        string UnprotectSecret(string stored);
+        string UnprotectSecret(string name, string stored);
     }
 
     public static class Platforms

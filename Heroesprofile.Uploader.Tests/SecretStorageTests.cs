@@ -20,6 +20,23 @@ public class SecretStorageTests
     }
 
     [Fact]
+    public void The_Twitch_key_and_the_overlays_sign_in_are_kept_apart()
+    {
+        try {
+            var both = AppConfig.FromJson(new AppConfig { TwitchUploaderKey = Key, OverlayToken = "overlay-token" }.ToJson());
+            Assert.Equal(Key, both.TwitchUploaderKey);
+            Assert.Equal("overlay-token", both.OverlayToken);
+
+            // Signed out: only the sign-in goes
+            both.OverlayToken = null;
+            Assert.Equal(Key, AppConfig.FromJson(both.ToJson()).TwitchUploaderKey);
+        }
+        finally {
+            new AppConfig { TwitchUploaderKey = "" }.ToJson();
+        }
+    }
+
+    [Fact]
     public void On_Windows_the_Twitch_key_is_never_written_in_plain_text()
     {
         if (!OperatingSystem.IsWindows()) {
@@ -43,7 +60,7 @@ public class SecretStorageTests
         if (!OperatingSystem.IsWindows()) {
             return;
         }
-        Assert.Equal("", Platforms.Current.UnprotectSecret("dpapi:bm90IGEgZHBhcGkgYmxvYg=="));
+        Assert.Equal("", Platforms.Current.UnprotectSecret(nameof(AppConfig.TwitchUploaderKey), "dpapi:bm90IGEgZHBhcGkgYmxvYg=="));
     }
 
     [Fact]

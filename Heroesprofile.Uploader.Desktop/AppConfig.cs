@@ -117,8 +117,8 @@ namespace Heroesprofile.Uploader.Desktop
         [JsonProperty(nameof(TwitchUploaderKey))]
         private string StoredTwitchUploaderKey
         {
-            get => Platforms.Current.ProtectSecret(TwitchUploaderKey);
-            set => TwitchUploaderKey = Platforms.Current.UnprotectSecret(value);
+            get => Platforms.Current.ProtectSecret(nameof(TwitchUploaderKey), TwitchUploaderKey);
+            set => TwitchUploaderKey = Platforms.Current.UnprotectSecret(nameof(TwitchUploaderKey), value);
         }
 
         /// <summary>
@@ -260,8 +260,8 @@ namespace Heroesprofile.Uploader.Desktop
         [JsonProperty(nameof(OverlayToken))]
         private string StoredOverlayToken
         {
-            get => Platforms.Current.ProtectSecret(OverlayToken);
-            set => OverlayToken = Platforms.Current.UnprotectSecret(value);
+            get => Platforms.Current.ProtectSecret(nameof(OverlayToken), OverlayToken);
+            set => OverlayToken = Platforms.Current.UnprotectSecret(nameof(OverlayToken), value);
         }
 
         /// <summary>

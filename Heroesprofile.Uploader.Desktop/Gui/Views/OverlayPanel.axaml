@@ -904,7 +904,7 @@
                           <ToolTip.Tip>
                             <ToolTip Classes="ov-talent" Content="{Binding}" ContentTemplate="{StaticResource TalentTip}" />
                           </ToolTip.Tip>
-                          <c:SiteImage Radius="8" Talent="{Binding Icon}" />
+                          <c:SiteImage Radius="8" HorizontalAlignment="Center" Zoom="{Binding $parent[UserControl].((vm:OverlayViewModel)DataContext).Settings.Scale}" Talent="{Binding Icon}" />
                           <TextBlock Classes="ov-head" FontSize="10" HorizontalAlignment="Center" Text="{Binding Level}" />
                         </StackPanel>
                       </DataTemplate>

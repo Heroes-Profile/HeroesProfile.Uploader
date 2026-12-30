@@ -116,15 +116,21 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
             }
             var centre = new Point(Bounds.Width / 2, Bounds.Height / 2);
             var radius = size / 2;
-            var fill = _image == null ? Empty : new ImageBrush(_image) { Stretch = Stretch.UniformToFill };
+            var box = new Rect(centre.X - radius, centre.Y - radius, size, size);
             var ring = Ring ?? (Dashed ? Line : null);
             var pen = ring == null ? null : new Pen(ring, 1, Dashed ? new DashStyle(new double[] { 3, 2 }, 0) : null);
 
             using (context.PushOpacity(Banned ? 0.55 : 1)) {
-                context.DrawEllipse(fill, null, centre, radius, radius);
+                if (_image == null) {
+                    context.DrawEllipse(Empty, null, centre, radius, radius);
+                } else {
+                    using (context.PushGeometryClip(new EllipseGeometry(box))) {
+                        SiteImage.DrawFilling(context, _image, box);
+                    }
+                }
                 if (Banned) {
                     // The design's 2px red stroke, corner to corner at 45 degrees, kept inside the circle
-                    using (context.PushGeometryClip(new EllipseGeometry(new Rect(centre.X - radius, centre.Y - radius, size, size)))) {
+                    using (context.PushGeometryClip(new EllipseGeometry(box))) {
                         context.DrawLine(BanStroke, new Point(centre.X - radius, centre.Y + radius), new Point(centre.X + radius, centre.Y - radius));
                     }
                 }

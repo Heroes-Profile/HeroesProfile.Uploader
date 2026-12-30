@@ -140,6 +140,14 @@ public class OverlaySettingsTests
         Assert.True(panel.ShowsBody && panel.CompactMatchShown);
     }
 
+    [Theory]
+    // A talent's column is about 45 wide: only where that's over 96 pixels on the screen is the icon held back
+    [InlineData(1, 1.5, 64)]
+    [InlineData(2, 1, 48)]
+    [InlineData(2, 1.5, 32)]
+    public void Talent_icons_stop_growing_at_96_pixels(double zoom, double display, double widest) =>
+        Assert.Equal(widest, Heroesprofile.Uploader.Desktop.Gui.Controls.SiteImage.Widest(zoom, display), 3);
+
     [Fact]
     public void Its_size_is_one_of_the_uploaders_and_saved()
     {

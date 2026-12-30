@@ -21,6 +21,13 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
         public static readonly StyledProperty<double> RadiusProperty =
             AvaloniaProperty.Register<SiteImage, double>(nameof(Radius));
 
+        /// <summary>How much the overlay's size setting enlarges the control, for <see cref="Widest"/>.</summary>
+        public static readonly StyledProperty<double> ZoomProperty =
+            AvaloniaProperty.Register<SiteImage, double>(nameof(Zoom), 1);
+
+        // Most of the site's talent icons are 64 pixels wide, so past this many on the screen they only get blurrier
+        private const double MostPixels = 96;
+
         private static readonly IBrush Empty = new SolidColorBrush(Color.Parse("#303340"));
 
         private Bitmap _image;
@@ -29,6 +36,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
         static SiteImage()
         {
             AffectsRender<SiteImage>(RadiusProperty);
+            AffectsMeasure<SiteImage>(ZoomProperty);
         }
 
         public string Talent
@@ -48,6 +56,15 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
             get => GetValue(RadiusProperty);
             set => SetValue(RadiusProperty, value);
         }
+
+        public double Zoom
+        {
+            get => GetValue(ZoomProperty);
+            set => SetValue(ZoomProperty, value);
+        }
+
+        /// <summary>The widest a talent's icon is laid out, before the overlay's and the display's scaling.</summary>
+        public static double Widest(double zoom, double displayScale) => MostPixels / (zoom * displayScale);
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
@@ -72,15 +89,36 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
             });
         }
 
-        // A square as wide as it's given, unless a height is set
-        protected override Size MeasureOverride(Size availableSize) =>
-            double.IsInfinity(availableSize.Width) ? default : new Size(availableSize.Width, availableSize.Width);
+        // A square as wide as it's given, up to the widest that looks right, unless a height is set
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (double.IsInfinity(availableSize.Width)) {
+                return default;
+            }
+            var width = System.Math.Min(availableSize.Width, Widest(Zoom, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
+            return new Size(width, width);
+        }
+
+        /// <summary>
+        /// The image filling a box, its longer side cut off evenly. Drawn as an image rather than with an ImageBrush,
+        /// so it's smoothly scaled from its own pixels straight to the screen's, whatever the overlay's size and the display's.
+        /// </summary>
+        public static void DrawFilling(DrawingContext context, Bitmap image, Rect box)
+        {
+            var scale = System.Math.Max(box.Width / image.Size.Width, box.Height / image.Size.Height);
+            var source = new Rect(image.Size).CenterRect(new Rect(0, 0, box.Width / scale, box.Height / scale));
+            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality })) {
+                context.DrawImage(image, source, box);
+            }
+        }
 
         public override void Render(DrawingContext context)
         {
             var bounds = new Rect(Bounds.Size);
             if (_image != null) {
-                context.DrawRectangle(new ImageBrush(_image) { Stretch = Stretch.UniformToFill }, null, bounds, Radius, Radius);
+                using (context.PushClip(new RoundedRect(bounds, Radius))) {
+                    DrawFilling(context, _image, bounds);
+                }
             } else if (string.IsNullOrEmpty(Party)) {
                 context.DrawRectangle(Empty, null, bounds, Radius, Radius);
             }

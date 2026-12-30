@@ -206,7 +206,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:OverlayViewModel+TalentView">
-                    <c:SiteImage Margin="3,0" Radius="6" Talent="{Binding Icon}" />
+                    <c:SiteImage Margin="3,0" Radius="6" HorizontalAlignment="Center" Zoom="{Binding $parent[UserControl].((vm:OverlayViewModel)DataContext).Settings.Scale}" Talent="{Binding Icon}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

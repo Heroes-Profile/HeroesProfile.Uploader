@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Heroesprofile.Uploader.RankCapture
 {
     /// <summary>
     /// The draft so far, built up from the frames the draft reader reads (<see cref="DraftScreenReader"/>): the map,
     /// which team bans first, each side's bans and picks. Your team is the left side, as the game shows it, and team1
-    /// in the Drafter's terms. A hero counts once it's read the same way twice, and is replaced by another read twice running (a
-    /// hovered hero before the lock), unless the player corrected it. <see cref="ToDraft"/> gives it in the Drafter's order and format (uploader/overlay/drafter).
+    /// in the Drafter's terms. A pick counts once it's locked in and read the same way twice, and is replaced by another read twice
+    /// running, unless the player corrected it. Heroes only hovered don't count, so the step stays the game's. <see cref="ToDraft"/> gives it in the Drafter's order and format (uploader/overlay/drafter).
     /// </summary>
     internal sealed class DraftState
     {
@@ -25,13 +26,27 @@ namespace Heroesprofile.Uploader.RankCapture
         // A ban's banner shows for a moment around when its slot fills; it's matched to the slot it's closest to
         private static readonly TimeSpan BannerWindow = TimeSpan.FromSeconds(4);
 
+        // Your team's slot shows the hero while it's still being chosen, so it can fill a whole turn before the banner. A
+        // ban's banner that has waited this long for a slot to fill beside it belongs to one that filled earlier
+        private static readonly TimeSpan BanTurn = TimeSpan.FromSeconds(35);
+        private static readonly TimeSpan BannerWait = TimeSpan.FromSeconds(1.5);
+
+        // "BANNED" as the reader reads it ("BANNFD", "BA PFD"); not the "Banning" that shows while a team chooses
+        private static readonly Regex BannedText = new Regex("BA[A-Z]{0,3}D$", RegexOptions.CultureInvariant);
+
         private readonly DraftNames _heroes;
         private readonly DraftNames _maps;
         private readonly Dictionary<(Side, int), string> _seenOnce = new Dictionary<(Side, int), string>();
         private readonly HashSet<(Side, int)> _corrected = new HashSet<(Side, int)>();
         private readonly bool[][] _banFilled = { new bool[DraftScreenReader.BanSlots], new bool[DraftScreenReader.BanSlots] };
         private readonly DateTime?[][] _banFilledAt = { new DateTime?[DraftScreenReader.BanSlots], new DateTime?[DraftScreenReader.BanSlots] };
-        private (string Hero, DateTime At)? _banner;
+        private readonly bool[][] _banSeenOnce = { new bool[DraftScreenReader.BanSlots], new bool[DraftScreenReader.BanSlots] };
+        // Your team's bans known to be made, not just shown in the slot while choosing
+        private readonly bool[] _banMade = new bool[DraftScreenReader.BanSlots];
+        private readonly Dictionary<(int Slot, string Hero), double> _enemyNameLike = new Dictionary<(int, string), double>();
+        private (string Hero, DateTime At, double Score)? _banner;
+        private (Side Side, int Slot, DateTime At, double Score)? _bannerBan;
+        private Side? _litOnce;
 
         public string Map { get; private set; }
         public Side? FirstToBan { get; private set; }
@@ -58,13 +73,28 @@ namespace Heroesprofile.Uploader.RankCapture
 
             UpdateBans(Side.Left, frame.LeftBans, at);
             UpdateBans(Side.Right, frame.RightBans, at);
+            var saysBanned = frame.Banner.Any(reading => BannedText.IsMatch(DraftNames.Normalize(reading)));
+            if (saysBanned) {
+                SettleBan();
+            }
             if (_heroes.Match(frame.Banner) is string banned) {
-                _banner = (banned, at);
-                AssignBanner();
+                var score = _heroes.Closest(frame.Banner).Value.Score;
+                if (_banner?.Hero != banned) {
+                    _banner = (banned, at, score);
+                }
+                // The banner slides in, so its first reading can be part of a name that looks like another ("XAL": Xul)
+                if (saysBanned && _bannerBan is (Side side, int slot, DateTime first, double firstScore) && at - first <= BannerWindow
+                    && score < firstScore && !Bans.Any(b => b.Contains(banned))) {
+                    Bans[(int)side][slot] = banned;
+                    _bannerBan = (side, slot, first, score);
+                } else {
+                    AssignBanner(at, saysBanned);
+                }
             }
 
-            UpdatePicks(Side.Left, frame.LeftPicks, at);
-            UpdatePicks(Side.Right, frame.RightPicks, at);
+            UpdatePicks(Side.Left, frame.LeftPicks, frame.LeftLocked, at);
+            UpdatePicks(Side.Right, frame.RightPicks, frame.RightLocked, at);
+            UpdateFirst(frame);
 
             if (YourSlot == null && !string.IsNullOrEmpty(yourName)) {
                 var you = DraftNames.Normalize(yourName);
@@ -82,6 +112,10 @@ namespace Heroesprofile.Uploader.RankCapture
         {
             Bans[(int)side][slot] = hero;
             _banFilled[(int)side][slot] = true;
+            _bannerBan = null;
+            if (side == Side.Left) {
+                _banMade[slot] = true;
+            }
         }
 
         /// <summary>The player's correction of a pick.</summary>
@@ -116,7 +150,7 @@ namespace Heroesprofile.Uploader.RankCapture
                 var side = slot.StartsWith("team1", StringComparison.Ordinal) ? Side.Left : Side.Right;
                 var index = slot[^1] - '1';
                 return slot.Contains("-ban", StringComparison.Ordinal)
-                    ? (Ban: true, Taken: _banFilled[(int)side][index], Hero: Bans[(int)side][index])
+                    ? (Ban: true, Taken: _banFilled[(int)side][index] && (side == Side.Right || _banMade[index]), Hero: Bans[(int)side][index])
                     : (Ban: false, Taken: index < picksInOrder[(int)side].Count, Hero: index < picksInOrder[(int)side].Count ? picksInOrder[(int)side][index] : null);
             }).ToList();
 
@@ -138,46 +172,88 @@ namespace Heroesprofile.Uploader.RankCapture
         private void UpdateBans(Side side, IReadOnlyList<bool> filled, DateTime at)
         {
             for (var slot = 0; slot < filled.Count; slot++) {
-                if (filled[slot] && !_banFilled[(int)side][slot]) {
+                // Twice running: a pick's animation can light a slot for a single frame
+                if (filled[slot] && !_banFilled[(int)side][slot] && _banSeenOnce[(int)side][slot]) {
                     _banFilled[(int)side][slot] = true;
                     _banFilledAt[(int)side][slot] = at;
                     FirstToBan ??= side;
-                    AssignBanner();
+                    AssignBanner(at, saysBanned: false);
                 }
+                _banSeenOnce[(int)side][slot] = filled[slot];
             }
         }
 
-        // The latest banner's hero goes to the most recently filled ban slot still without one, if they're close in time
-        private void AssignBanner()
+        // Before the first ban, the side whose first slot is lit is the one choosing it
+        private void UpdateFirst(DraftFrame frame)
         {
-            if (_banner is not (string hero, DateTime at)) {
-                return;
+            Side? lit = frame.LeftFirstBanLit == frame.RightFirstBanLit ? null : frame.LeftFirstBanLit ? Side.Left : Side.Right;
+            if (FirstToBan == null && lit != null && lit == _litOnce) {
+                FirstToBan = lit;
             }
-            if (Bans.Any(side => side.Contains(hero))) {
-                return;
-            }
+            _litOnce = lit;
+        }
+
+        private (Side Side, int Slot, DateTime At)? LatestBan(bool unread)
+        {
             (Side Side, int Slot, DateTime At)? latest = null;
             foreach (var side in new[] { Side.Left, Side.Right }) {
                 for (var slot = 0; slot < DraftScreenReader.BanSlots; slot++) {
-                    if (_banFilledAt[(int)side][slot] is DateTime filledAt && Bans[(int)side][slot] == null
+                    if (_banFilledAt[(int)side][slot] is DateTime filledAt && (!unread || Bans[(int)side][slot] == null)
                         && (latest == null || filledAt > latest.Value.At)) {
                         latest = (side, slot, filledAt);
                     }
                 }
             }
-            if (latest is (Side s, int i, DateTime f) && (at - f).Duration() <= BannerWindow) {
-                Bans[(int)s][i] = hero;
+            return latest;
+        }
+
+        // The "BANNED" banner is up: the ban that filled last is made, even if its hero can't be read
+        private void SettleBan()
+        {
+            if (LatestBan(unread: false) is (Side.Left, int slot, _)) {
+                _banMade[slot] = true;
             }
         }
 
-        private void UpdatePicks(Side side, IReadOnlyList<IReadOnlyList<string>> slots, DateTime at)
+        // The latest banner's hero goes to the most recently filled ban slot still without one, if they're close in time
+        private void AssignBanner(DateTime now, bool saysBanned)
         {
-            // A hero hovered before it's locked in shows in the slot too, so a different hero read twice running replaces it
+            if (_banner is not (string hero, DateTime at, double score)) {
+                return;
+            }
+            if (Bans.Any(side => side.Contains(hero))) {
+                return;
+            }
+            if (LatestBan(unread: true) is (Side s, int i, DateTime f)
+                && ((at - f).Duration() <= BannerWindow || (saysBanned && s == Side.Left && at > f && at - f <= BanTurn && now - at >= BannerWait))) {
+                Bans[(int)s][i] = hero;
+                _bannerBan = (s, i, at, score);
+                if (s == Side.Left) {
+                    _banMade[i] = true;
+                }
+            }
+        }
+
+        private void UpdatePicks(Side side, IReadOnlyList<IReadOnlyList<string>> slots, IReadOnlyList<bool> locked, DateTime at)
+        {
             for (var slot = 0; slot < slots.Count; slot++) {
                 if (_corrected.Contains((side, slot))) {
                     continue;
                 }
+                if (!locked[slot]) {
+                    // The enemy's hovered heroes aren't shown, so a hero "read" here is the player's name looking like one
+                    // ("…Blade" and Blaze): once the slot is locked, only a closer reading is that hero
+                    if (side == Side.Right && _heroes.Closest(slots[slot]) is (string like, double off)) {
+                        _enemyNameLike[(slot, like)] = Math.Min(off, _enemyNameLike.GetValueOrDefault((slot, like), double.MaxValue));
+                    }
+                    _seenOnce.Remove((side, slot));
+                    continue;
+                }
                 var hero = _heroes.Match(slots[slot]);
+                if (hero != null && side == Side.Right && _enemyNameLike.TryGetValue((slot, hero), out var nameOff)
+                    && _heroes.Closest(slots[slot])?.Score >= nameOff) {
+                    hero = null;
+                }
                 if (hero == null || hero == Picks[(int)side][slot]) {
                     _seenOnce.Remove((side, slot));
                 } else if (_seenOnce.TryGetValue((side, slot), out var earlier) && earlier == hero) {

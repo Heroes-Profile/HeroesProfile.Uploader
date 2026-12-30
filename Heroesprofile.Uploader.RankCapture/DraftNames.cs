@@ -23,40 +23,53 @@ namespace Heroesprofile.Uploader.RankCapture
         }
 
         /// <summary>The key of the name the readings most likely are, or null when none is close enough.</summary>
-        public string Match(IEnumerable<string> readings)
+        public string Match(IEnumerable<string> readings) => Closest(readings) is (string key, double score) && score <= CloseEnough ? key : null;
+
+        private const double CloseEnough = 0.34;
+
+        /// <summary>The nearest name and how far off it is (0 for the same), however far that is; null for nothing read.</summary>
+        internal (string Key, double Score)? Closest(IEnumerable<string> readings)
         {
             string best = null;
-            var bestScore = double.MaxValue;
+            (bool Far, double Rank, double Score) bestFit = (true, double.MaxValue, double.MaxValue);
             foreach (var reading in readings) {
                 var text = Normalize(reading);
                 if (text.Length < 2) {
                     continue;
                 }
                 foreach (var (key, normal) in _names) {
-                    var score = Score(text, normal);
-                    if (score < bestScore) {
-                        bestScore = score;
+                    // Only names close enough compete on rank; with none, the nearest is still given
+                    var (score, rank) = Score(text, normal);
+                    var fit = score <= CloseEnough ? (false, rank, score) : (true, score, score);
+                    if (fit.CompareTo(bestFit) < 0) {
+                        bestFit = fit;
                         best = key;
                     }
                 }
             }
-            return bestScore <= 0.34 ? best : null;
+            return best == null ? null : (best, bestFit.Score);
         }
 
-        // 0 for a match; the share of the name's letters wrong otherwise, against the reading's closest stretch
-        private static double Score(string reading, string name)
+        // Score: 0 for a match; the share of the name's letters wrong otherwise, against the reading's closest stretch. Rank
+        // orders the names close enough: a short name inside a longer one that nearly fits ("JOHANA" is Johanna, not Ana)
+        // comes after it, as every letter it leaves over counts in full
+        private static (double Score, double Rank) Score(string reading, string name)
         {
             if (reading == name) {
-                return 0;
+                return (0, 0);
             }
             // A stray letter or two either side ("RAYNORIA"): compare against every stretch of the name's length, give or take one
-            var best = Distance(reading, name);
+            double best = Distance(reading, name);
+            var rank = best / name.Length;
             for (var length = Math.Max(1, name.Length - 1); length <= Math.Min(reading.Length, name.Length + 1); length++) {
                 for (var start = 0; start + length <= reading.Length; start++) {
-                    best = Math.Min(best, Distance(reading.Substring(start, length), name) + (reading.Length - length) * 0.05);
+                    var distance = Distance(reading.Substring(start, length), name);
+                    var stray = (reading.Length - length) * 0.05;
+                    best = Math.Min(best, distance + stray);
+                    rank = Math.Min(rank, (double)distance / name.Length + stray);
                 }
             }
-            return best / name.Length;
+            return (best / name.Length, rank);
         }
 
         private static double Distance(string a, string b)

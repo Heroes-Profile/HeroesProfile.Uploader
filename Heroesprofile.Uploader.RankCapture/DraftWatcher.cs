@@ -260,6 +260,8 @@ namespace Heroesprofile.Uploader.RankCapture
                         _log.Debug($"Overlay: draft frame {frame.Width}x{frame.Height}: map [{string.Join(" | ", read.Map)}]"
                             + $" bans L{string.Concat(read.LeftBans.Select(b => b ? 1 : 0))} R{string.Concat(read.RightBans.Select(b => b ? 1 : 0))}"
                             + $" banner [{string.Join(" | ", read.Banner)}]"
+                            + $" locked L{string.Concat(read.LeftLocked.Select(b => b ? 1 : 0))} R{string.Concat(read.RightLocked.Select(b => b ? 1 : 0))}"
+                            + $" lit {(read.LeftFirstBanLit ? "L" : "")}{(read.RightFirstBanLit ? "R" : "")}"
                             + $" left [{string.Join(" / ", read.LeftPicks.Select(p => string.Join(" | ", p)))}]"
                             + $" right [{string.Join(" / ", read.RightPicks.Select(p => string.Join(" | ", p)))}]");
                         _sampler?.Keep(pixels, read, _state, at);

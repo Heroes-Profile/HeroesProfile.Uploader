@@ -184,7 +184,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
             public List<MatchRow> Players { get; }
 
-            /// <summary>The heading over the game, where only the enemy shows.</summary>
+            /// <summary>The heading over the game, where one team shows at a time.</summary>
             public string CompactTitle => IsEnemy && Players.Exists(p => p.HeroKnown) ? T("Enemy on their hero") : Title;
         }
 
@@ -470,6 +470,11 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         [NotifyPropertyChangedFor(nameof(UntrackedText))]
         private bool _versusAi;
 
+        /// <summary>The picked mode is Custom Games, which has its own reason too.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(UntrackedText))]
+        private bool _customGame;
+
         // Scouting, the result and the rest come from the game's files, so without a screen to read those tabs still work
         private bool ReadsScreen => OnMenu || OnDraft;
         public bool SaysNotFound => ReadsScreen && Game == GameState.NotFound;
@@ -478,8 +483,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool HasNotice => SaysNotFound || SaysFullscreen || SaysUntracked;
         public string UntrackedTitle => string.Format(T("Not available in {0}"), MenuMode);
         public string UntrackedText => VersusAi
-            ? T("Heroes Profile doesn't track games against the A.I., so there are no stats to show. Everything comes back in Quick Match, ARAM, Storm League and Custom games.")
-            : T("Brawls change heroes and rules every week, so there are no stats to show. Everything comes back in Quick Match, ARAM, Storm League and Custom games.");
+            ? T("Heroes Profile doesn't track games against the A.I., so there are no stats to show. Everything comes back in Quick Match, ARAM and Storm League.")
+            : CustomGame ? T("Heroes Profile doesn't track custom games, so there are no stats to show. Everything comes back in Quick Match, ARAM and Storm League.")
+            : T("Brawls change heroes and rules every week, so there are no stats to show. Everything comes back in Quick Match, ARAM and Storm League.");
 
         public bool ShowsSettings => SettingsOpen && !Minimized;
         public bool ShowsTabs => !SettingsOpen && !Minimized;
@@ -527,7 +533,17 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public bool CompactResult => OnAfter && HasResult;
 
         /// <summary>The enemy on their heroes; both teams while it's unknown which one is yours.</summary>
-        public IReadOnlyList<MatchTeamView> CompactMatchTeams => MatchTeams.Where(t => !t.IsAlly).ToList();
+        public IReadOnlyList<MatchTeamView> CompactMatchTeams =>
+            MatchTeams.Where(t => CanSwapTeams && CompactYourTeam ? t.IsAlly : !t.IsAlly).ToList();
+
+        /// <summary>The In match card has your team rather than the enemy; kept from match to match.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CompactMatchTeams))]
+        private bool _compactYourTeam;
+
+        /// <summary>Both sides are there and known; not telling which is yours, the card has the two of them.</summary>
+        public bool CanSwapTeams => MatchTeams.Any(t => t.IsAlly) && MatchTeams.Any(t => t.IsEnemy);
+        public bool ShowsTeamSwitch => CompactMatchShown && CanSwapTeams;
 
         private string HotkeyHint => Settings.ActiveHotkey == "" ? "" : string.Format(T("{0} hides or shows the overlay"), Settings.ActiveHotkey);
         public string PillText => Settings.ActiveHotkey == "" ? T("Hidden · click to show") : string.Format(T("Hidden · {0}"), Settings.ActiveHotkey);
@@ -848,6 +864,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             OnPropertyChanged(nameof(CompactTeamsShown));
             OnPropertyChanged(nameof(CompactMatchShown));
             OnPropertyChanged(nameof(CompactMatchTeams));
+            OnPropertyChanged(nameof(ShowsTeamSwitch));
             OnPropertyChanged(nameof(ShowsHeroesNote));
             OnPropertyChanged(nameof(NoPlayersYet));
             OnPropertyChanged(nameof(FetchingRows));
@@ -932,6 +949,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
 
         [RelayCommand]
         private void PickSuggestionKind(string kind) => ShowBans = kind == "ban";
+
+        [RelayCommand]
+        private void PickCompactTeam(string team) => CompactYourTeam = team == "yours";
 
         [RelayCommand]
         private void OpenMatch() => OpenMatchRequested?.Invoke(this, System.EventArgs.Empty);

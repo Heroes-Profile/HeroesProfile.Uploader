@@ -308,11 +308,11 @@
             <StackPanel Spacing="10">
               <TextBlock Classes="ov-head" Text="{gui:T 'Window'}" />
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="ov-setting" Text="{gui:T 'Position'}" />
+                <TextBlock Classes="ov-setting" Text="{gui:T 'View'}" />
                 <Border Grid.Column="1" Classes="ov-switch small">
                   <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding !OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="docked" Content="{gui:T 'Docked'}" />
-                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="over" Content="{gui:T 'Over the game'}" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding !OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="docked" Content="{gui:T 'Expanded'}" />
+                    <Button Classes="ov-switch-item ov-setting-item" Classes.active="{Binding OverGame}" Command="{Binding PickPositionCommand}" CommandParameter="over" Content="{gui:T 'Compact'}" />
                   </StackPanel>
                 </Border>
               </Grid>
@@ -337,9 +337,9 @@
                 <TextBlock Classes="ov-note" Foreground="{StaticResource OverlayQuestBrush}" TextWrapping="Wrap" Text="{Binding HotkeyNote}" IsVisible="{Binding HasHotkeyNote}" />
               </StackPanel>
               <Grid ColumnDefinitions="*,110,38">
-                <TextBlock Classes="ov-setting" Text="{gui:T 'Opacity over the game'}" />
+                <TextBlock Classes="ov-setting" Text="{gui:T 'Compact view opacity'}" />
                 <Slider Grid.Column="1" Classes="ov-slider" Minimum="{Binding MinOpacity, Mode=OneTime}" Maximum="100" Value="{Binding OpacityPercent}"
-                        AutomationProperties.Name="{gui:T 'Opacity over the game'}" />
+                        AutomationProperties.Name="{gui:T 'Compact view opacity'}" />
                 <TextBlock Grid.Column="2" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityText}" />
               </Grid>
             </StackPanel>
@@ -374,6 +374,8 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Button Classes="ov-wide" HorizontalContentAlignment="Center" Content="{gui:T 'Close settings'}"
+                  Command="{Binding $parent[UserControl].((vm:OverlayViewModel)DataContext).ToggleSettingsCommand}" />
         </StackPanel>
       </ScrollViewer>
 

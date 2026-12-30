@@ -69,8 +69,8 @@ namespace Heroesprofile.Uploader.RankCapture
         /// <summary>The play mode last seen picked in the menu; null until it's been read.</summary>
         public PlayMode? Mode { get; private set; }
 
-        // Only Ranked (Storm League) and custom games have a draft to read; unknown yet, look anyway
-        private bool MayDraft => Mode is null or PlayMode.Ranked or PlayMode.Custom;
+        // Only Ranked (Storm League) has a draft to read (custom games are left alone); unknown yet, look anyway
+        private bool MayDraft => Mode is null or PlayMode.Ranked;
 
         /// <param name="heroes">Heroes by short name, with their names in the game's language.</param>
         /// <param name="maps">Maps by their English name, with their names in the game's language.</param>

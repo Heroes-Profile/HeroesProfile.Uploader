@@ -140,6 +140,53 @@ public class OverlaySettingsTests
         Assert.True(panel.ShowsBody && panel.CompactMatchShown);
     }
 
+    [Fact]
+    public void The_compact_card_swaps_between_the_enemy_and_your_team()
+    {
+        static OverlayViewModel.MatchTeamView Team(bool? ally, int number) => new(ally, number, Array.Empty<OverlayViewModel.MatchRow>());
+        var panel = new OverlayViewModel { CurrentStage = OverlayViewModel.Stage.InMatch, ModeTracked = true };
+        panel.MatchTeams.Add(Team(true, 0));
+        panel.MatchTeams.Add(Team(false, 1));
+
+        Assert.True(panel.ShowsTeamSwitch);
+        Assert.True(Assert.Single(panel.CompactMatchTeams).IsEnemy);
+        panel.PickCompactTeamCommand.Execute("yours");
+        Assert.True(Assert.Single(panel.CompactMatchTeams).IsAlly);
+
+        // Not known which is yours: both, whatever was picked, and nothing to swap
+        panel.MatchTeams.Clear();
+        panel.MatchTeams.Add(Team(null, 0));
+        panel.MatchTeams.Add(Team(null, 1));
+        Assert.False(panel.ShowsTeamSwitch);
+        Assert.Equal(2, panel.CompactMatchTeams.Count);
+    }
+
+    [Fact]
+    public void Settings_open_from_the_compact_card_and_close_back_to_it()
+    {
+        var panel = new OverlayViewModel { OverGame = true };
+
+        Assert.True(panel.ShowsCompact && !panel.ShowsFull);
+        panel.ToggleSettingsCommand.Execute(null);
+        Assert.True(panel.ShowsFull && panel.ShowsSettings && !panel.ShowsCompact);
+        panel.ToggleSettingsCommand.Execute(null);
+        Assert.True(panel.ShowsCompact && !panel.ShowsFull);
+    }
+
+    [Fact]
+    public void Each_mode_without_stats_says_why()
+    {
+        var panel = new OverlayViewModel { ModeTracked = false };
+        var brawl = panel.UntrackedText;
+        panel.CustomGame = true;
+        var custom = panel.UntrackedText;
+        panel.CustomGame = false;
+        panel.VersusAi = true;
+
+        Assert.Equal(3, new[] { brawl, custom, panel.UntrackedText }.Distinct().Count());
+        Assert.Contains("custom games", custom);
+    }
+
     [Theory]
     // A talent's column is about 45 wide: only where that's over 96 pixels on the screen is the icon held back
     [InlineData(1, 1.5, 64)]

@@ -43,7 +43,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
             _signedInAs = config.OverlayToken == null ? null : config.OverlayBattleTag;
         }
 
-        /// <summary>Over the game (clicks pass through around it) rather than docked beside it.</summary>
+        /// <summary>"Compact": over the game (clicks pass through around it), rather than "Expanded", docked beside it.</summary>
         [ObservableProperty]
         private bool _overGame;
 

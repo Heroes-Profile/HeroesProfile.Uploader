@@ -199,14 +199,14 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             OnUi(LoadMenuAsync);
         }
 
-        // The menu's play modes as the site counts them. Versus A.I. and Brawl have no stats; custom games show every mode
+        // The menu's play modes as the site counts them. Versus A.I., Brawl and custom games have no stats
         private static (string Label, string GameType, bool Drafts, bool Tracked) ModeInfo(PlayMode? mode) => mode switch {
             PlayMode.VersusAi => (T("Versus A.I."), null, false, false),
             PlayMode.QuickMatch => (T("Quick Match"), "qm", false, true),
             PlayMode.Ranked => (T("Ranked"), "sl", true, true),
             PlayMode.Aram => (T("ARAM"), "ar", false, true),
             PlayMode.Brawl => (T("Brawl"), null, false, false),
-            PlayMode.Custom => (T("Custom Games"), null, true, true),
+            PlayMode.Custom => (T("Custom Games"), null, false, false),
             _ => (T("Storm League"), "sl", true, true),
         };
 
@@ -255,6 +255,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             Panel.HasDraft = info.Drafts;
             Panel.ModeTracked = info.Tracked;
             Panel.VersusAi = mode == PlayMode.VersusAi;
+            Panel.CustomGame = mode == PlayMode.Custom;
         }
 
         // The mode a save says is being played, when that's one without stats and the menu's wasn't read (the uploader was
@@ -264,6 +265,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             PlayMode? mode = played switch {
                 GameMode.Cooperative or GameMode.TryMe => ActingAs(PlayMode.VersusAi),
                 GameMode.Brawl => PlayMode.Brawl,
+                GameMode.Custom => PlayMode.Custom,
                 GameMode.QuickMatch => PlayMode.QuickMatch,
                 GameMode.StormLeague => PlayMode.Ranked,
                 GameMode.ARAM => PlayMode.Aram,
@@ -278,22 +280,21 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             _match = _match with { Mode = StatsMode(_mode) };
         }
 
-        // The site's code for the mode a match's numbers are from: Storm League's for custom games, null for one without stats
-        private static string StatsMode(PlayMode? mode) => ModeInfo(mode) is var info && info.Tracked ? info.GameType ?? "sl" : null;
+        // The site's code for the mode a match's numbers are from, null for one without stats
+        private static string StatsMode(PlayMode? mode) => ModeInfo(mode).GameType;
 
         // The Menu tab in the picked mode: you in it when signed in, and the patch's heroes. Asked again for the mode that's
         // shown already (after a match, say), what's there stays until the answer's in
         private async Task LoadMenuAsync()
         {
             var info = ModeInfo(_mode);
-            // Custom games are drafted as Storm League is, and have no rating of their own
-            var gameType = info.GameType ?? "sl";
+            var gameType = info.GameType;
             var signedIn = !string.IsNullOrEmpty(_config.OverlayToken);
             var shown = (gameType, info.Tracked, signedIn ? _config.OverlayBattleTag : null);
             var refresh = _menuShown == shown;
             _menuShown = shown;
 
-            Panel.MenuMode = info.Tracked && info.GameType == null ? T("Storm League") : info.Label;
+            Panel.MenuMode = info.Label;
             Panel.SelectedInGame = _mode != null;
             // The same, asked for already: at the start, say, when the mode's read a moment later
             if (refresh && _menuAsking) {

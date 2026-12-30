@@ -226,7 +226,8 @@ namespace Heroesprofile.Uploader.Desktop
 
         /// <summary>
         /// "Docked" (a small window beside the game, any OS) or "Over" (a see-through window over the game, its panel
-        /// in it and clicks passing through everywhere else; falls back to docked where that can't be done).
+        /// in it and clicks passing through everywhere else; falls back to docked where that can't be done). Shown as
+        /// "Expanded" and "Compact".
         /// </summary>
         public string OverlayStyle { get; set; } = "Docked";
 

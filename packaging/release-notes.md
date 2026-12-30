@@ -7,6 +7,10 @@ This is a prerelease, for testers. Download it from the table below as usual.
 shows a hidden **Allow beta updates** option; turn it on and the uploader updates to new betas as well
 as full releases. Turn it off to go back to full releases only (you move back at the next full release).
 
+**Testing the in-game overlay:** get a download "with rank reading and the overlay", turn on **Show the
+in-game overlay** in Settings → Overlay, and play. Any mode helps; Storm League also tests the draft, which
+needs it most. Leave the uploader running until your replay has uploaded. See "The in-game overlay" below.
+
 **Seeing what the rank reader captures (Mac and Linux):** beta builds with rank reading keep a copy of
 what each game's capture caught, on your computer only. Each game gets its own folder, named by date,
 time and game mode, holding every captured frame's player-card strips (`frame-00-left.png`,
@@ -29,13 +33,13 @@ Windows betas don't keep these copies.
 | Your computer | Download | Or, without installing |
 |---|---|---|
 | **Windows** | `Heroesprofile.Uploader-win-Setup.exe` | `Heroesprofile.Uploader-win-Portable.zip` |
-| **Windows, with rank reading** (opt-in) | `Heroesprofile.Uploader-win-ranks-Setup.exe` | `Heroesprofile.Uploader-win-ranks-Portable.zip` |
+| **Windows, with rank reading and the overlay** (opt-in) | `Heroesprofile.Uploader-win-ranks-Setup.exe` | `Heroesprofile.Uploader-win-ranks-Portable.zip` |
 | **Mac with Apple Silicon** (M1 and later) | `Heroesprofile.Uploader-osx-arm64-Setup.pkg` | `Heroesprofile.Uploader-osx-arm64-Portable.zip` |
-| **Mac with Apple Silicon, with rank reading** (opt-in) | the `.pkg` with `osx-arm64-ranks` in its name | the `-Portable.zip` with `osx-arm64-ranks` in its name |
+| **Mac with Apple Silicon, with rank reading and the overlay** (opt-in) | the `.pkg` with `osx-arm64-ranks` in its name | the `-Portable.zip` with `osx-arm64-ranks` in its name |
 | **Mac with Intel** | `Heroesprofile.Uploader-osx-x64-Setup.pkg` | `Heroesprofile.Uploader-osx-x64-Portable.zip` |
-| **Mac with Intel, with rank reading** (opt-in) | the `.pkg` with `osx-x64-ranks` in its name | the `-Portable.zip` with `osx-x64-ranks` in its name |
+| **Mac with Intel, with rank reading and the overlay** (opt-in) | the `.pkg` with `osx-x64-ranks` in its name | the `-Portable.zip` with `osx-x64-ranks` in its name |
 | **Linux** (desktop) | `Heroesprofile.Uploader.AppImage` | |
-| **Linux, with rank reading** (opt-in) | the `.AppImage` with `linux-ranks` in its name | |
+| **Linux, with rank reading and the overlay** (opt-in) | the `.AppImage` with `linux-ranks` in its name | |
 | **Linux** (plain program, or headless / systemd) | `HeroesProfileUploader-linux-x64.tar.gz` | |
 
 Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" is Apple Silicon,
@@ -45,9 +49,16 @@ Both Linux downloads run on any x86_64 distro. The tarball's program is the same
 AppImage (run it with no arguments), just without updating itself: it shows an "Update available" link
 instead. Everything else updates itself.
 
-## What is "with rank reading"?
+## What is "with rank reading and the overlay"?
 
-The same uploader, plus an opt-in rank reader. The game doesn't put Storm League ranks in the replay
+The same uploader, plus two extras that are both off until you turn them on in Settings: a rank reader and
+an in-game overlay. They only look at the game window, and never read or change the game itself. These
+downloads update on their own channel, so a normal install is never moved onto them, and the normal builds
+don't include any of the capture code.
+
+### Rank reading
+
+The game doesn't put Storm League ranks in the replay
 file, but it does show them on the loading screen, so the reader reads them from there and sends them
 to Heroes Profile, where they become players' real ranks.
 
@@ -55,13 +66,30 @@ to Heroes Profile, where they become players' real ranks.
 - When it's on, it captures the game window for the first ~15 seconds of the loading screen and reads
   each player's rank, name and hero from it. Every mode but Storm League is thrown away straight away.
 - After a Storm League game, once its replay has uploaded, it sends each player's rank to Heroes Profile
-  with that replay. While it's in beta it also sends a few frames of the loading screen, to keep
-  checking the reader; the site can switch that off at any time.
-- It only looks at the game window, only during the loading screen, and never reads or changes the
-  game itself. Each one updates on its own channel, so a normal install is never moved onto it, and the
-  normal builds don't include any of the capture code.
+  with that replay. It sends no pictures.
 
-What each system needs:
+### The in-game overlay
+
+Shows Heroes Profile's stats over or beside the game while you play:
+
+- **Draft** (Storm League only): follows the bans and picks, and suggests what to ban or pick next.
+- **Loading screen:** stats for all ten players.
+- **In match:** talent builds for your hero.
+- **After the game:** the result, the scoreboard and how you did compared to your usual.
+
+Everything but the draft also works in the other matchmaking modes, like Quick Match and ARAM. Brawls and
+custom games don't show stats.
+
+To use it, turn on **Show the in-game overlay** in Settings → Overlay and set the game to **Windowed** or
+**Windowed (Fullscreen)** in Options → Graphics; it can't read a game in Fullscreen. **Ctrl+Shift+O** shows
+or hides it. Signing in with Battle.net is optional, and adds your own stats and picks based on your history.
+
+**What it sends:** to help improve the draft reading, after each Storm League game it sends Heroes Profile
+pictures of the parts of the draft screen it reads (map, bans, heroes and player names). They're compared
+with the replay to find what was read wrong. The site can switch this off at any time; to stop it yourself,
+turn the overlay off.
+
+### What each system needs
 
 - **Windows:** Windows 10 (2004) or later. Windows may draw a yellow outline around the game while it
   captures; on Windows 11 you can hide that in Settings. Windows 10 always shows it. Names are read in
@@ -75,7 +103,8 @@ What each system needs:
   packs (e.g. `tesseract-ocr-kor`, `tesseract-ocr-rus`, `tesseract-ocr-chi-sim`); the app reads with that one
   too, for its extra languages.
 
-If you play Storm League and are happy to help, grab the "with rank reading" download for your system.
+If you want the overlay, or play Storm League and are happy to help with ranks, grab the "with rank reading
+and the overlay" download for your system.
 Otherwise use the normal one.
 
 **Everything else** (`.nupkg`, `releases.*.json`, `RELEASES`, `SHA256SUMS`,

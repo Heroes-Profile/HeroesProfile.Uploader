@@ -8,11 +8,11 @@ name: Release (Desktop)
 # Only develop and master build releases:
 #   develop - every push publishes a PRERELEASE (testers with beta updates on get it), versioned as the
 #             next patch with -beta.N, counting up per patch: after v3.0.1 come 3.0.2-beta.1, .2,
-#             ..., and after v3.0.2 is released, 3.0.3-beta.1. It goes out without the Mac builds if
-#             those fail or GitHub has no Mac machine for them; Windows and Linux must have built.
+#             ..., and after v3.0.2 is released, 3.0.3-beta.1. Windows and Linux only: Mac machines
+#             are too often unavailable on GitHub to hold up every beta for them.
 #   master  - every push publishes a full release (Latest), one patch above the newest vX.Y.Z tag for
 #             HeroesProfileVersion's X.Y (or HeroesProfileVersion itself when that's higher). Every
-#             platform goes out together: if any build is missing, nothing is published.
+#             platform, Mac included, goes out together: if any build fails, nothing is published.
 # Run by hand (from develop or master) it does the same by default ("auto"), or a draft, prerelease or
 # release if you pick one; drafts are invisible to update clients. Any other branch stops straight away.
 #
@@ -71,6 +71,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      builds: ${{ steps.builds.outputs.builds }}
+      channels: ${{ steps.builds.outputs.channels }}
+      mac: ${{ steps.builds.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -121,43 +124,35 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
+      # What to build, one line per update channel. The "Ranks" builds are the same app plus the opt-in rank
+      # reader (Heroesprofile.Uploader.RankCapture), each on its own "-ranks" channel so a normal install is
+      # never moved onto one. Betas from develop leave the Mac out; a full release always has it.
+      - name: Choose the builds
+        id: builds
+        env:
+          BRANCH: ${{ github.ref_name }}
+          RELEASE: ${{ steps.version.outputs.release }}
+        run: |
+          mac=true
+          if [ "$BRANCH" = "develop" ] && [ "$RELEASE" != "release" ]; then mac=false; fi
+          builds=$(jq -nc --argjson mac "$mac" '
+            [ {os: "windows-latest", rid: "win-x64",   channel: "win"},
+              {os: "ubuntu-latest",  rid: "linux-x64", channel: "linux"},
+              ({os: "macos-latest",  rid: "osx-arm64", channel: "osx-arm64"},
+               {os: "macos-latest",  rid: "osx-x64",   channel: "osx-x64"} | select($mac)) ]
+            | map(., . + {channel: (.channel + "-ranks"), "publish-args": "-p:IncludeRankCapture=true"})')
+          channels=$(jq -r 'map(.channel) | join(" ")' <<< "$builds")
+          echo "Builds: $channels"
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+          echo "channels=$channels" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
   build:
     needs: version
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            rid: win-x64
-            channel: win
-          # The "Ranks" builds: the same app plus the opt-in rank reader
-          # (Heroesprofile.Uploader.RankCapture), each on its own "-ranks" update channel so a normal install
-          # is never moved onto one. Only these entries set publish-args.
-          - os: windows-latest
-            rid: win-x64
-            channel: win-ranks
-            publish-args: -p:IncludeRankCapture=true
-          - os: ubuntu-latest
-            rid: linux-x64
-            channel: linux
-          - os: ubuntu-latest
-            rid: linux-x64
-            channel: linux-ranks
-            publish-args: -p:IncludeRankCapture=true
-          - os: macos-latest
-            rid: osx-arm64
-            channel: osx-arm64
-          - os: macos-latest
-            rid: osx-arm64
-            channel: osx-arm64-ranks
-            publish-args: -p:IncludeRankCapture=true
-          - os: macos-latest
-            rid: osx-x64
-            channel: osx-x64
-          - os: macos-latest
-            rid: osx-x64
-            channel: osx-x64-ranks
-            publish-args: -p:IncludeRankCapture=true
+        include: ${{ fromJSON(needs.version.outputs.builds) }}
     runs-on: ${{ matrix.os }}
     # Holds the signing credentials; restrict it to trusted branches/tags (and add reviewers) in the
     # repo's Settings -> Environments.
@@ -417,12 +412,6 @@ jobs:
 
   upload:
     needs: [version, build]
-    # A beta from develop doesn't need the Mac builds (GitHub is sometimes out of Mac machines), so it goes on
-    # when a build is missing, and "Check which builds are here" stops it if that's a Windows or Linux one.
-    # A full release needs every build. A run somebody cancels publishes nothing.
-    if: >-
-      ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' ||
-      (github.ref_name == 'develop' && needs.version.outputs.release != 'release')) }}
     runs-on: ubuntu-latest
     environment: release-signing
     permissions:
@@ -450,33 +439,14 @@ jobs:
         with:
           pattern: release-*
 
-      # A build's files are only here if the whole build passed: uploading them is its last step.
-      - name: Check which builds are here
-        env:
-          MAC_OPTIONAL: ${{ github.ref_name == 'develop' && needs.version.outputs.release != 'release' }}
-        run: |
-          channels=()
-          missing=()
-          for channel in win win-ranks linux linux-ranks osx-arm64 osx-arm64-ranks osx-x64 osx-x64-ranks; do
-            if [ -d "release-$channel/releases" ]; then
-              channels+=("$channel")
-            elif [[ "$MAC_OPTIONAL" == "true" && "$channel" == osx-* ]]; then
-              echo "::warning::The $channel build is missing - this beta goes out without it"
-              missing+=("$channel")
-            else
-              echo "::error::The $channel build is missing - nothing is published"
-              exit 1
-            fi
-          done
-          echo "CHANNELS=${channels[*]}" >> "$GITHUB_ENV"
-          echo "MISSING=${missing[*]}" >> "$GITHUB_ENV"
-
       # One job uploads everything, one channel at a time into the same release (--merge), so the
       # per-OS builds never race each other to create it.
       - name: Upload to GitHub
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ needs.version.outputs.release }}
+          CHANNELS: ${{ needs.version.outputs.channels }}
+          MAC: ${{ needs.version.outputs.mac }}
           LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
           LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
         run: |
@@ -529,9 +499,8 @@ jobs:
           # files to download on which OS.
           bash packaging/release-changes.sh "$VERSION" "${{ github.sha }}" > release-notes.md ||
             { echo "::warning::Couldn't list this release's changes - its notes go out without them"; : > release-notes.md; }
-          if [ -n "$MISSING" ]; then
-            printf '**Not in this beta:** the Mac downloads for `%s`, which could not be built this time. Installed copies of those stay on their current version until a later release has them.\n\n' \
-              "${MISSING// /\`, \`}" >> release-notes.md
+          if [ "$MAC" != "true" ]; then
+            printf '**Windows and Linux only:** betas have no Mac downloads, so ignore the Mac rows below. Mac installs update at the next full release.\n\n' >> release-notes.md
           fi
           sed "s|INSTALL_URL|https://github.com/${{ github.repository }}/blob/${{ github.sha }}/packaging/INSTALL.md|" \
             packaging/release-notes.md >> release-notes.md
@@ -561,7 +530,8 @@ jobs:
             echo "## v$VERSION ($RELEASE)"
             echo
             echo "Signed: Windows ${{ vars.ARTIFACT_SIGNING_ACCOUNT != '' && 'yes' || 'no' }}, macOS ${{ vars.APPLE_TEAM_ID != '' && 'yes' || 'no' }}, Linux checksums $SIGN_LINUX"
-            if [ -n "$MISSING" ]; then echo; echo "Published without: $MISSING"; fi
+            echo
+            echo "Builds: ${{ needs.version.outputs.channels }}"
             echo
             echo "Release: https://github.com/${{ github.repository }}/releases/tag/v$VERSION"
             echo

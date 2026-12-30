@@ -8,9 +8,11 @@ name: Release (Desktop)
 # Only develop and master build releases:
 #   develop - every push publishes a PRERELEASE (testers with beta updates on get it), versioned as the
 #             next patch with -beta.N, counting up per patch: after v3.0.1 come 3.0.2-beta.1, .2,
-#             ..., and after v3.0.2 is released, 3.0.3-beta.1.
+#             ..., and after v3.0.2 is released, 3.0.3-beta.1. It goes out without the Mac builds if
+#             those fail or GitHub has no Mac machine for them; Windows and Linux must have built.
 #   master  - every push publishes a full release (Latest), one patch above the newest vX.Y.Z tag for
-#             HeroesProfileVersion's X.Y (or HeroesProfileVersion itself when that's higher).
+#             HeroesProfileVersion's X.Y (or HeroesProfileVersion itself when that's higher). Every
+#             platform goes out together: if any build is missing, nothing is published.
 # Run by hand (from develop or master) it does the same by default ("auto"), or a draft, prerelease or
 # release if you pick one; drafts are invisible to update clients. Any other branch stops straight away.
 #
@@ -415,6 +417,12 @@ jobs:
 
   upload:
     needs: [version, build]
+    # A beta from develop doesn't need the Mac builds (GitHub is sometimes out of Mac machines), so it goes on
+    # when a build is missing, and "Check which builds are here" stops it if that's a Windows or Linux one.
+    # A full release needs every build. A run somebody cancels publishes nothing.
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' ||
+      (github.ref_name == 'develop' && needs.version.outputs.release != 'release')) }}
     runs-on: ubuntu-latest
     environment: release-signing
     permissions:
@@ -442,6 +450,27 @@ jobs:
         with:
           pattern: release-*
 
+      # A build's files are only here if the whole build passed: uploading them is its last step.
+      - name: Check which builds are here
+        env:
+          MAC_OPTIONAL: ${{ github.ref_name == 'develop' && needs.version.outputs.release != 'release' }}
+        run: |
+          channels=()
+          missing=()
+          for channel in win win-ranks linux linux-ranks osx-arm64 osx-arm64-ranks osx-x64 osx-x64-ranks; do
+            if [ -d "release-$channel/releases" ]; then
+              channels+=("$channel")
+            elif [[ "$MAC_OPTIONAL" == "true" && "$channel" == osx-* ]]; then
+              echo "::warning::The $channel build is missing - this beta goes out without it"
+              missing+=("$channel")
+            else
+              echo "::error::The $channel build is missing - nothing is published"
+              exit 1
+            fi
+          done
+          echo "CHANNELS=${channels[*]}" >> "$GITHUB_ENV"
+          echo "MISSING=${missing[*]}" >> "$GITHUB_ENV"
+
       # One job uploads everything, one channel at a time into the same release (--merge), so the
       # per-OS builds never race each other to create it.
       - name: Upload to GitHub
@@ -462,7 +491,7 @@ jobs:
 
           # Named like every earlier release: just the tag, e.g. v3.0.0-beta.2.
           flags=(--merge --tag "v$VERSION" --releaseName "v$VERSION")
-          for channel in win win-ranks linux linux-ranks osx-arm64 osx-arm64-ranks osx-x64 osx-x64-ranks; do
+          for channel in $CHANNELS; do
             dotnet vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "$GH_TOKEN" \
               --channel "$channel" -o "release-$channel/releases" "${flags[@]}"
           done
@@ -500,6 +529,10 @@ jobs:
           # files to download on which OS.
           bash packaging/release-changes.sh "$VERSION" "${{ github.sha }}" > release-notes.md ||
             { echo "::warning::Couldn't list this release's changes - its notes go out without them"; : > release-notes.md; }
+          if [ -n "$MISSING" ]; then
+            printf '**Not in this beta:** the Mac downloads for `%s`, which could not be built this time. Installed copies of those stay on their current version until a later release has them.\n\n' \
+              "${MISSING// /\`, \`}" >> release-notes.md
+          fi
           sed "s|INSTALL_URL|https://github.com/${{ github.repository }}/blob/${{ github.sha }}/packaging/INSTALL.md|" \
             packaging/release-notes.md >> release-notes.md
           # The "Testing this beta" part is only for prerelease versions (3.0.2-beta.1): full releases drop it.
@@ -528,6 +561,7 @@ jobs:
             echo "## v$VERSION ($RELEASE)"
             echo
             echo "Signed: Windows ${{ vars.ARTIFACT_SIGNING_ACCOUNT != '' && 'yes' || 'no' }}, macOS ${{ vars.APPLE_TEAM_ID != '' && 'yes' || 'no' }}, Linux checksums $SIGN_LINUX"
+            if [ -n "$MISSING" ]; then echo; echo "Published without: $MISSING"; fi
             echo
             echo "Release: https://github.com/${{ github.repository }}/releases/tag/v$VERSION"
             echo

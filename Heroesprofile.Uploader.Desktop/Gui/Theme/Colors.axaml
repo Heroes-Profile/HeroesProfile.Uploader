@@ -19,6 +19,7 @@
       <SolidColorBrush x:Key="UpdateAvailableTextBrush" Color="Orange" />
       <SolidColorBrush x:Key="FileDeletedIconBrush" Color="DarkRed" />
       <SolidColorBrush x:Key="DimmedTextBrush" Color="DarkGray" />
+      <SolidColorBrush x:Key="HintTextBrush" Color="#5C5C5C" />       <!-- Ours, as Theme 2: the WPF grey is too faint to read at length -->
       <SolidColorBrush x:Key="FolderNotFoundBrush" Color="OrangeRed" />
 
       <SolidColorBrush x:Key="StatusUploadInProgressBrush" Color="Orange" />
@@ -71,6 +72,7 @@
       <SolidColorBrush x:Key="UpdateAvailableTextBrush" Color="Orange" />
       <SolidColorBrush x:Key="FileDeletedIconBrush" Color="DarkRed" />
       <SolidColorBrush x:Key="DimmedTextBrush" Color="#565656" />      <!-- Color_005 -->
+      <SolidColorBrush x:Key="HintTextBrush" Color="#A3A3A3" />       <!-- Ours, as Theme 2: the WPF grey is too faint to read at length -->
       <SolidColorBrush x:Key="FolderNotFoundBrush" Color="OrangeRed" />
 
       <SolidColorBrush x:Key="StatusUploadInProgressBrush" Color="#BB8E2E" /> <!-- Color_058 -->

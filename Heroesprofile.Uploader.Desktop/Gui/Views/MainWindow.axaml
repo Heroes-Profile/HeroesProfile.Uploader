@@ -18,12 +18,14 @@
   <DockPanel>
     <!--
       The 0.5x/0.75x/1x/1.5x/2x size buttons, in the title bar. On Windows the window extends into the title bar
-      (see MainWindow.axaml.cs): Avalonia draws the title and minimize/maximize/close over this strip,
-      and the buttons sit just left of them. Elsewhere it's a slim strip under the system's title bar.
+      (see MainWindow.axaml.cs): Avalonia draws minimize/maximize/close over this strip,
+      and the buttons sit just left of them, with the title in what room is left. Elsewhere it's a slim strip under the system's title bar.
     -->
     <Grid x:Name="TitleBar" DockPanel.Dock="Top" MinHeight="26" IsVisible="{Binding ShowTitleStrip}"
-          Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-      <StackPanel x:Name="ScaleButtons" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
+          Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="TitleText" Text="{Binding WindowTitle}" IsVisible="False" Margin="12,0,8,0" VerticalAlignment="Center"
+                 FontSize="12" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+      <StackPanel x:Name="ScaleButtons" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0"
                   VerticalAlignment="Center" ToolTip.Tip="{gui:T 'Size of everything in this window'}">
         <!-- The language, as the site's globe: a menu of its languages (MainWindow.axaml.cs) -->
         <Button x:Name="LanguageButton" Classes="scale-btn" Margin="0,0,8,0" Click="LanguageButton_Click"

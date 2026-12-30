@@ -38,4 +38,14 @@ public class AnalyzerTests
         // Analyze() then marks these UploadError itself, rather than leaving them In progress.
         Assert.Null(new Analyzer().GetPreStatus(null, parseResult));
     }
+
+    [Theory]
+    [InlineData(DataParser.ReplayParseResult.UnexpectedResult, 60, true)]  // e.g. an ARAM game with no date in its file
+    [InlineData(DataParser.ReplayParseResult.UnexpectedResult, 1, false)]  // the game may still be writing it
+    [InlineData(DataParser.ReplayParseResult.Exception, 60, false)]
+    [InlineData(DataParser.ReplayParseResult.FileNotFound, 60, false)]
+    public void Only_a_replay_read_to_the_end_is_given_up_on(DataParser.ReplayParseResult parseResult, int minutesSinceWritten, bool expected)
+    {
+        Assert.Equal(expected, Analyzer.NeverUploads(parseResult, TimeSpan.FromMinutes(minutesSinceWritten)));
+    }
 }

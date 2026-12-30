@@ -15,8 +15,9 @@ using System.Threading.Tasks;
 namespace Heroesprofile.Uploader.RankCapture
 {
     /// <summary>
-    /// While the draft reader is being built: keeps the parts of the draft screen it read each time the draft moved on
-    /// (<see cref="DraftScreenReader.Crops"/>), with what it made of them, and once the game's replay is up sends them to
+    /// While the draft reader is being built: keeps the parts of the draft screen it read
+    /// (<see cref="DraftScreenReader.Crops"/>) each time the draft moved on, and at the moments it may have got wrong (see
+    /// <see cref="WhyKeep"/>), with what it made of them, and once the game's replay is up sends them to
     /// Heroes Profile with the replay's real draft, so every sample is labelled. Storm League only. The server's answer says
     /// whether to keep collecting.
     /// </summary>
@@ -25,7 +26,9 @@ namespace Heroesprofile.Uploader.RankCapture
         private static readonly Logger _log = LogManager.GetCurrentClassLogger();
 
 #if DEBUG
-        private const string Endpoint = "http://127.0.0.1:8000/api/external/v1/draft-samples";
+        // HP_DRAFT_SAMPLES_URL: somewhere else to send them while testing (DraftReplayTests)
+        private static readonly string Endpoint = Environment.GetEnvironmentVariable("HP_DRAFT_SAMPLES_URL")
+            ?? "http://127.0.0.1:8000/api/external/v1/draft-samples";
 #else
         private const string Endpoint = "https://www.heroesprofile.com/api/external/v1/draft-samples";
 #endif
@@ -35,40 +38,95 @@ namespace Heroesprofile.Uploader.RankCapture
         /// <summary>False once the server has said it has enough samples.</summary>
         public static bool Collecting { get; private set; } = true;
 
-        // A draft is 16 steps; a few more for the first frame and corrections
-        private const int MaxSteps = 20;
+        /// <summary>A draft is 16 steps; a few more for the first frame and steps lost and read again.</summary>
+        public const int MaxMoves = 20;
+
+        /// <summary>Room of their own for the other moments, so they never cost a game its steps.</summary>
+        public const int MaxExtras = 12;
+
+        /// <summary>A slot fills or locks a second or so before its hero is read: only past this has the draft not followed.</summary>
+        public static readonly TimeSpan FollowsWithin = TimeSpan.FromSeconds(4);
+
+        /// <summary>Nothing kept for this long: the draft may have moved on without being read.</summary>
+        public static readonly TimeSpan StuckAfter = TimeSpan.FromSeconds(30);
 
         // The replay that goes with a draft ends within this long of it
         private static readonly TimeSpan MatchWindow = TimeSpan.FromHours(2);
 
-        private sealed record Step(int Index, DateTime At, IReadOnlyList<(string Part, byte[] Png)> Crops, DraftFrame Read, string First, IReadOnlyList<string> Draft);
+        private sealed record Step(int Index, string Why, DateTime At, IReadOnlyList<(string Part, byte[] Png)> Crops, DraftFrame Read, string First, IReadOnlyList<string> Draft);
+
+        /// <summary>The sending of the game's samples, once started.</summary>
+        internal Task Sending { get; private set; } = Task.CompletedTask;
 
         private readonly List<Step> _steps = new List<Step>();
+        private int _moves;
+        private int _extras;
         private int _lastDraftLength = -1;
+        private string _lastDraft;
+        private string _lastSlots;
+        private DateTime _lastKeptAt;
+        private DateTime? _slotsChangedAt;
         private string _map;
         private DateTime _startedAt = DateTime.UtcNow;
         private bool _stormLeague = true;
 
-        /// <summary>
-        /// One frame and the draft state after it. Kept when the draft has moved on since the last kept frame (or it's
-        /// the first), so a game gives one sample per step.
-        /// </summary>
+        /// <summary>One frame and the draft state after it, kept when <see cref="WhyKeep"/> has a reason to.</summary>
         public void Keep(Pixels frame, DraftFrame read, DraftState state, DateTime at)
         {
-            if (!Collecting || !_stormLeague || _steps.Count >= MaxSteps) {
+            if (!Collecting || !_stormLeague) {
                 return;
             }
             var (first, draft) = state.ToDraft();
-            if (draft.Count == _lastDraftLength) {
+            if (WhyKeep(read, first, draft, at) is not string why) {
                 return;
             }
-            _lastDraftLength = draft.Count;
             _map ??= state.Map;
             if (_steps.Count == 0) {
                 _startedAt = at;
             }
             var crops = DraftScreenReader.Crops(frame).Select(c => (c.Part, Png.Encode(c.Image))).ToList();
-            _steps.Add(new Step(_steps.Count, at, crops, read, first, draft.ToList()));
+            _steps.Add(new Step(_steps.Count, why, at, crops, read, first, draft.ToList()));
+        }
+
+        /// <summary>
+        /// Why this frame is worth keeping, or null: "moved" (the draft is longer or shorter, or it's the first frame),
+        /// "corrected" (a hero or who bans first changed), "reading" (a slot filled or locked, or no longer, without the
+        /// draft following) or "stuck" (nothing kept for a while). A reason given counts as the frame kept.
+        /// </summary>
+        internal string WhyKeep(DraftFrame read, string first, IReadOnlyList<string> draft, DateTime at)
+        {
+            var draftKey = $"{first}|{string.Join(",", draft)}";
+            var slots = string.Join("|", new[] { read.LeftBans, read.RightBans, read.LeftLocked, read.RightLocked }
+                .Select(side => string.Concat(side.Select(on => on ? '1' : '0'))));
+
+            _slotsChangedAt = slots == _lastSlots ? null : _slotsChangedAt ?? at;
+
+            string why;
+            if (draft.Count != _lastDraftLength) {
+                why = "moved";
+            } else if (draftKey != _lastDraft) {
+                why = "corrected";
+            } else if (at - _slotsChangedAt >= FollowsWithin) {
+                why = "reading";
+            } else if (at - _lastKeptAt >= StuckAfter) {
+                why = "stuck";
+            } else {
+                return null;
+            }
+            if (why == "moved" ? _moves >= MaxMoves : _extras >= MaxExtras) {
+                return null;
+            }
+            if (why == "moved") {
+                _moves++;
+            } else {
+                _extras++;
+            }
+            _lastDraftLength = draft.Count;
+            _lastDraft = draftKey;
+            _lastSlots = slots;
+            _slotsChangedAt = null;
+            _lastKeptAt = at;
+            return why;
         }
 
         /// <summary>The game's first storm save: only a Storm League game's samples are kept.</summary>
@@ -117,6 +175,7 @@ namespace Heroesprofile.Uploader.RankCapture
                 }),
                 steps = steps.Select(s => new {
                     index = s.Index,
+                    why = s.Why,
                     at = s.At,
                     read = new {
                         map = s.Read.Map,
@@ -125,13 +184,17 @@ namespace Heroesprofile.Uploader.RankCapture
                         banner = s.Read.Banner,
                         leftBans = s.Read.LeftBans,
                         rightBans = s.Read.RightBans,
+                        leftLocked = s.Read.LeftLocked,
+                        rightLocked = s.Read.RightLocked,
+                        leftFirstBanLit = s.Read.LeftFirstBanLit,
+                        rightFirstBanLit = s.Read.RightFirstBanLit,
                     },
                     first = s.First,
                     draft = s.Draft,
                 }),
                 textReaders = CardText.Languages,
             };
-            Task.Run(() => SendAsync(JsonConvert.SerializeObject(meta), steps, stopped));
+            Sending = Task.Run(() => SendAsync(JsonConvert.SerializeObject(meta), steps, stopped));
             return true;
         }
 

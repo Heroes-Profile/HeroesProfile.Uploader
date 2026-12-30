@@ -147,6 +147,7 @@
         <TextBlock Classes="hint"
                    Text="{gui:T 'Draft suggestions, scouting from the loading screen and the match result, over or beside the game. Needs the game in Windowed or Windowed (Fullscreen) mode.'}" />
         <CheckBox Content="{gui:T 'Show the in-game overlay'}" IsChecked="{Binding ShowOverlay, Mode=OneWay}" Click="ShowOverlay_Click" />
+        <TextBlock Classes="hint" Text="{gui:T 'To help improve draft reading, the overlay sends Heroes Profile pictures of the parts of the draft screen it reads (map, bans, heroes and player names) from Storm League games. Only the overlay does this: rank reading sends no pictures.'}" />
         <CheckBox Content="{gui:T 'Hide the overlay when the match starts'}" IsChecked="{Binding Overlay.HideInMatch}" IsEnabled="{Binding ShowOverlay}" />
         <CheckBox Content="{gui:T 'Compact view over the game (clicks pass through around it)'}" IsChecked="{Binding Overlay.OverGame}" IsEnabled="{Binding ShowOverlay}" />
         <Grid ColumnDefinitions="Auto,160,Auto" Margin="24,0,0,0" IsVisible="{Binding Overlay.OverGame}" IsEnabled="{Binding ShowOverlay}">

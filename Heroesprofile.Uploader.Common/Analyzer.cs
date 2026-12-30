@@ -72,7 +72,11 @@ namespace Heroesprofile.Uploader.Common
                 }
 
                 if (replay == null || parseResult != DataParser.ReplayParseResult.Success) {
-                    if (status == null) {
+                    if (status == null && NeverUploads(parseResult, DateTime.UtcNow - File.GetLastWriteTimeUtc(file.Filename))) {
+                        _log.Warn($"Replay read, but it's missing something every game has, so it can't be uploaded: {file}");
+                        file.CheckAgainNextStart = true;
+                        file.UploadStatus = UploadStatus.Incomplete;
+                    } else if (status == null) {
                         // parsing didn't succeed and GetPreStatus didn't assign a status either (e.g. a
                         // half-written replay on Linux, or a genuinely corrupt file) - without this the
                         // file is left at InProgress forever. UploadError isn't persisted, so it's retried.
@@ -93,6 +97,17 @@ namespace Heroesprofile.Uploader.Common
                 return null;
             }
         }
+
+        // Longer than the game takes to write a replay
+        private static readonly TimeSpan Written = TimeSpan.FromMinutes(5);
+
+        /// <summary>
+        /// Whether a replay that didn't parse is one that never will: read to the end, but without its date, ten players,
+        /// five winners or a known mode. Trying it again can't help, so it isn't a failed upload - unless the file is new
+        /// enough that the game may still be writing it.
+        /// </summary>
+        internal static bool NeverUploads(DataParser.ReplayParseResult parseResult, TimeSpan sinceWritten) =>
+            parseResult == DataParser.ReplayParseResult.UnexpectedResult && sinceWritten > Written;
 
         public UploadStatus? GetPreStatus(Replay replay, DataParser.ReplayParseResult parseResult)
         {

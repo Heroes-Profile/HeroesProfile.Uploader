@@ -85,6 +85,12 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
 
+  <!-- Nor its title, which ran under the size buttons in a narrow window: MainWindow has its own, cut to fit. (By
+       opacity, as Avalonia sets IsVisible itself. No other window has a title bar Avalonia draws.) -->
+  <Style Selector="Panel#PART_TitleTextPanel">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
   <!-- WPF list rows are tight: one line of text, a couple of pixels of padding. -->
   <Style Selector="ListBoxItem">
     <Setter Property="Padding" Value="2,1" />
@@ -92,9 +98,9 @@
 
   <!-- Smaller help text under a setting, dimmed like WPF's DimmedTextBrush blocks -->
   <Style Selector="TextBlock.hint">
-    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontSize" Value="11" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Foreground" Value="{DynamicResource DimmedTextBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HintTextBrush}" />
   </Style>
   <Style Selector="TextBlock.heading">
     <Setter Property="FontWeight" Value="Bold" />

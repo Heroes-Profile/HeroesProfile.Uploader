@@ -64,6 +64,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
                 return;
             }
             ExtendClientAreaToDecorationsHint = true;
+            TitleText.IsVisible = true;
             // Room for the caption buttons on the right, and the title bar's height once it's known.
             ScaleButtons.Margin = new Thickness(0, 0, CaptionButtonsWidth + 8, 0);
             void MatchTitleBarHeight() => TitleBar.Height = Math.Max(WindowDecorationMargin.Top, TitleBar.MinHeight);

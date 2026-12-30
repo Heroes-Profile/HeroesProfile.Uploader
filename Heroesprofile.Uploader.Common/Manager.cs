@@ -645,7 +645,7 @@ namespace Heroesprofile.Uploader.Common
         {
             try {
                 // save only replays with fixed status. Will retry failed ones on next launch.
-                if (file.UploadStatus is UploadStatus.None or UploadStatus.UploadError or UploadStatus.InProgress) {
+                if (file.CheckAgainNextStart || file.UploadStatus is UploadStatus.None or UploadStatus.UploadError or UploadStatus.InProgress) {
                     return;
                 }
                 _storage.Save(file);

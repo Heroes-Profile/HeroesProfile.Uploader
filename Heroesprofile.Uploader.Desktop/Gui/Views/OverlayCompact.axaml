@@ -52,13 +52,17 @@
     <Border Width="320" IsVisible="{Binding ShowsCompact}" Background="{StaticResource OverlayLvl0Brush}"
             BorderBrush="{StaticResource OverlayLineBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
       <StackPanel>
-        <!-- Logo and stage; settings (the full panel, until they are closed), hide to the pill, close -->
+        <!-- Logo and stage; the pin, as on the full panel; settings (the full panel, until they are closed), hide to the pill, close -->
         <Border x:Name="Header" Classes.pinned="{Binding Pinned}" Background="{StaticResource OverlayLvlM1Brush}" Padding="12,8,8,8">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <Image Source="/Gui/Assets/icons/64.png" Width="24" Height="22" Stretch="Uniform" VerticalAlignment="Center"
                    RenderOptions.BitmapInterpolationMode="HighQuality" />
             <TextBlock Grid.Column="1" Classes="ov-note" FontWeight="Medium" Margin="8,0" Text="{Binding StageName}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+              <Button Classes="ov-icon-btn" Classes.on="{Binding Pinned}" Command="{Binding TogglePinnedCommand}"
+                      ToolTip.Tip="{gui:T 'Lock the overlay in place'}" AutomationProperties.Name="{gui:T 'Lock the overlay in place'}">
+                <Path Data="{StaticResource OverlayIconPin}" />
+              </Button>
               <Button Classes="ov-icon-btn" Command="{Binding ToggleSettingsCommand}"
                       ToolTip.Tip="{gui:T 'Settings'}" AutomationProperties.Name="{gui:T 'Settings'}">
                 <Path Data="{StaticResource OverlayIconGear}" />

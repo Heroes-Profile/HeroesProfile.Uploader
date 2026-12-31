@@ -8,14 +8,16 @@ using Heroesprofile.Uploader.Desktop.Platform;
 using Heroesprofile.Uploader.RankCapture;
 using NLog;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Heroesprofile.Uploader.Desktop.Gui
 {
     /// <summary>
-    /// Shows the in-game overlay (Ranks build): keeps its window with the game's window - docked against it, or over it
-    /// with clicks passing through but for the panel (Platform/OverlayClickThrough) - and remembers where the player put
-    /// the panel, as a fraction of the game window. When it's up is <see cref="OverlayPresence"/>'s to say: with the
-    /// game, and on its own when it's asked for without one, or the game is in exclusive fullscreen.
+    /// Shows the in-game overlay (Ranks build): keeps its window with the game's window - the full panel docked against it,
+    /// or a small card over it - and remembers where the player put it, against the game window or, on another monitor,
+    /// there. When it's up is <see cref="OverlayPresence"/>'s to say: with the game, and on its own when it's asked for
+    /// without one, or the game is in exclusive fullscreen.
     /// </summary>
     internal sealed class OverlayHost : IDisposable
     {
@@ -29,12 +31,15 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         private readonly OverlayPresence _presence = new OverlayPresence();
         private readonly DispatcherTimer _timer;
         private OverlayWindow _window;
-        private IDisposable _clickThrough;
         private GameWindow.Area? _area;
         private bool _fullscreen;
-        private bool _noClickThrough;
         private bool _placing;
         private bool _placedAway;
+        // When the window was last moved, not by us
+        private long _movedAt = -MoveSettles;
+
+        // It isn't put anywhere until it's been still this long (ms): halfway to another monitor it'd be pulled back
+        private const long MoveSettles = 700;
         private string _logged;
 
         public OverlayViewModel ViewModel { get; }
@@ -52,7 +57,27 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             _timer.Stop();
         }
 
-        private bool OverGame => _window?.OverGame == true;
+        // The card or its pill, rather than the full panel
+        private bool OverGame => _window != null && ViewModel.OverGame;
+
+        // The player is moving the window, or may be
+        private bool Settling => _window?.IsVisible == true && (_window.Moving || Environment.TickCount64 - _movedAt < MoveSettles);
+
+        // Where on another monitor than the game's it was put: the docked panel and the card each have their own place
+        private PixelPoint? AwayPlace(bool card)
+        {
+            var (x, y) = card ? (_config.OverlayCardAwayX, _config.OverlayCardAwayY) : (_config.OverlayAwayX, _config.OverlayAwayY);
+            return x is int left && y is int top ? new PixelPoint(left, top) : null;
+        }
+
+        private void SetAwayPlace(bool card, PixelPoint? at)
+        {
+            if (card) {
+                (_config.OverlayCardAwayX, _config.OverlayCardAwayY) = (at?.X, at?.Y);
+            } else {
+                (_config.OverlayAwayX, _config.OverlayAwayY) = (at?.X, at?.Y);
+            }
+        }
 
         /// <param name="asked">By hand, so it shows without the game too, waiting for it.</param>
         public void Show(bool asked) => Do(() => _presence.Show(asked));
@@ -82,10 +107,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                     Do(() => { });
                 }, DispatcherPriority.Background);
             } else if (e.PropertyName == nameof(OverlaySettings.OverGame)) {
-                Dispatcher.UIThread.Post(() => {
-                    _noClickThrough = false;
-                    Do(_presence.Expand);
-                });
+                Dispatcher.UIThread.Post(() => Do(_presence.Expand));
             }
         }
 
@@ -107,7 +129,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 : game.Running ? OverlayViewModel.GameState.Ready : OverlayViewModel.GameState.NotFound;
 
             var area = where == OverlayPresence.Place.WithGame ? game.Area : null;
-            var overGame = area != null && _settings.OverGame && !_noClickThrough;
+            var overGame = area != null && _settings.OverGame;
             if (area != null && _area != area) {
                 _log.Debug($"Overlay: game window at {area.Value.X},{area.Value.Y} {area.Value.Width}x{area.Value.Height}{(area.Value.InPoints ? " (points)" : "")}, {(overGame ? "over the game" : "docked")}");
             }
@@ -115,11 +137,18 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 _placedAway = false;
             }
             _area = area;
-            EnsureWindow(overGame);
+            EnsureWindow(card: overGame);
             ViewModel.Collapsed = _presence.Collapsed;
             PlaceNow(game.Area);
             if (!_window.IsVisible) {
-                _window.Show();
+                // Where it opens isn't the player's doing
+                _placing = true;
+                try {
+                    _window.Show();
+                }
+                finally {
+                    _placing = false;
+                }
                 // Its size is known now
                 _placedAway = false;
                 PlaceNow(game.Area);
@@ -140,6 +169,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui
 
         private void PlaceNow(GameWindow.Area? game)
         {
+            if (Settling) {
+                return;
+            }
             if (_area is GameWindow.Area area) {
                 Place(area);
             } else if (!_placedAway) {
@@ -150,7 +182,9 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         // A screen to be on while the game has its own to itself; null when there's only the game's
         private Avalonia.Platform.Screen ScreenWithout(GameWindow.Area? game)
         {
-            EnsureWindow(false);
+            if (_window == null) {
+                EnsureWindow(card: false);
+            }
             var gameScreen = game is GameWindow.Area area ? _window.Screens.ScreenFromPoint(OnScreen(area).Area.Center) : null;
             foreach (var screen in _window.Screens.All) {
                 if (gameScreen == null || screen.Bounds != gameScreen.Bounds) {
@@ -163,6 +197,10 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         // No game to be beside: at the right of the screen, once, so it can be moved from there
         private void PlaceAway(GameWindow.Area? game)
         {
+            if (PlaceOnOtherMonitor()) {
+                _placedAway = true;
+                return;
+            }
             var screen = (game == null ? _window.Screens.Primary : null) ?? ScreenWithout(game) ?? _window.Screens.Primary;
             if (screen == null) {
                 return;
@@ -182,50 +220,41 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             _placedAway = true;
         }
 
-        private void EnsureWindow(bool overGame)
+        /// <param name="card">It shows the card, over the game, rather than the full panel.</param>
+        private void EnsureWindow(bool card)
         {
+            ViewModel.OverGame = card;
             if (_window != null) {
-                if (_window.OverGame == overGame) {
-                    return;
-                }
-                CloseWindow();
+                _window.SetLeavesGameActive(card);
+                return;
             }
             var window = _window = new OverlayWindow { DataContext = ViewModel };
-            window.SetOverGame(overGame);
-            ViewModel.OverGame = overGame;
-            window.PanelMoved += (_, _) => RememberPanel();
+            window.SetLeavesGameActive(card);
+            window.PanelMoved += (_, _) => {
+                RememberPanel();
+                _log.Debug($"Overlay: moved to {window.Position}{(AwayPlace(OverGame) != null ? ", on another monitor than the game's" : "")}");
+            };
+            window.MoveStarted += (_, _) => {
+                // Its monitor is gone, and now it gets a new place
+                if (OtherMonitor(OverGame) == null) {
+                    SetAwayPlace(OverGame, null);
+                }
+            };
             // A card for another stage, or the pill: kept in the game window
             window.PanelResized += (_, _) => {
-                if (window == _window && window.OverGame && _area is GameWindow.Area area) {
+                if (window == _window && OverGame && !Settling && _area is GameWindow.Area area) {
                     Place(area);
                 }
             };
             window.PositionChanged += (_, _) => {
-                if (window == _window && !_placing && !window.OverGame) {
-                    RememberPanel();
+                if (window == _window && !_placing) {
+                    _movedAt = Environment.TickCount64;
+                    // Windows says when it's let go, and moves it for its own reasons too (another monitor's scaling)
+                    if (!OperatingSystem.IsWindows()) {
+                        RememberPanel();
+                    }
                 }
             };
-            if (overGame) {
-                // Needs the native window, so after it's made
-                window.Opened += (_, _) => {
-                    _clickThrough = OverlayClickThrough.Attach(window, window.PanelOnScreen, PanelInWindow);
-                    _log.Debug($"Overlay: window over the game opened, clicks pass through: {_clickThrough != null}");
-                    if (_clickThrough == null) {
-                        _log.Info("Overlay: clicks can't pass through a window here - docking it instead");
-                        _noClickThrough = true;
-                        // Not from inside its own opening
-                        Dispatcher.UIThread.Post(() => Do(_presence.Expand));
-                    }
-                };
-            }
-        }
-
-        private PixelRect PanelInWindow()
-        {
-            var scale = _window.RenderScaling;
-            var at = _window.PanelPosition;
-            var size = _window.PanelControl.Bounds.Size;
-            return new PixelRect((int)(at.X * scale), (int)(at.Y * scale), (int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
         }
 
         // The game's area in Avalonia's screen pixels, and the display's scaling
@@ -236,57 +265,109 @@ namespace Heroesprofile.Uploader.Desktop.Gui
             return (new PixelRect((int)(area.X * factor), (int)(area.Y * factor), (int)(area.Width * factor), (int)(area.Height * factor)), scale);
         }
 
+        private List<OverlayDocking.Monitor> Monitors() =>
+            _window.Screens.All.Select(s => new OverlayDocking.Monitor(s.Bounds, s.WorkingArea)).ToList();
+
+        // The monitor the docked panel or the card was put on, away from the game; null when it wasn't, or that one is unplugged
+        private OverlayDocking.Monitor? OtherMonitor(bool card)
+        {
+            if (AwayPlace(card) is not PixelPoint at) {
+                return null;
+            }
+            if (_window == null) {
+                EnsureWindow(card);
+            }
+            return OverlayDocking.At(Monitors(), at);
+        }
+
+        private bool PlaceOnOtherMonitor()
+        {
+            if (AwayPlace(OverGame) is not PixelPoint at || OtherMonitor(OverGame) is not OverlayDocking.Monitor monitor) {
+                return false;
+            }
+            var scale = _window.Screens.ScreenFromPoint(at)?.Scaling ?? 1;
+            _window.LimitHeight(monitor.Room.Height / scale);
+            _placing = true;
+            try {
+                _window.Position = OverlayDocking.Inside(monitor.Room, at, PanelSize(scale));
+            }
+            finally {
+                _placing = false;
+            }
+            return true;
+        }
+
+        private PixelSize PanelSize(double scale)
+        {
+            var size = _window.PanelControl.Bounds.Size;
+            return new PixelSize((int)(size.Width * scale), (int)(size.Height * scale));
+        }
+
         private void Place(GameWindow.Area game)
         {
+            if (PlaceOnOtherMonitor()) {
+                return;
+            }
             var (area, scale) = OnScreen(game);
-            var room = _window.OverGame ? area : _window.Screens.ScreenFromPoint(area.Center)?.WorkingArea ?? area;
+            // The card stays over the game, the full panel anywhere on its screen
+            var room = OverGame ? area : _window.Screens.ScreenFromPoint(area.Center)?.WorkingArea ?? area;
             _window.LimitHeight(room.Height / scale);
-            var panel = _window.PanelControl.Bounds.Size;
-            var panelWidth = (int)(panel.Width * scale);
-            var panelHeight = (int)(panel.Height * scale);
-            var fx = Math.Clamp(_config.OverlayPanelX, 0, 1);
-            var fy = Math.Clamp(_config.OverlayPanelY, 0, 1);
+            var panel = PanelSize(scale);
+            // The panel is beside the game where the screen has room (Config.OverlayDockX)
+            var at = OverGame
+                ? OverlayDocking.Over(area, panel, _config.OverlayPanelX, _config.OverlayPanelY)
+                : new PixelPoint(area.X + (int)Math.Round(_config.OverlayDockX * area.Width), area.Y + (int)Math.Round(_config.OverlayDockY * area.Height));
 
             _placing = true;
             try {
-                if (_window.OverGame) {
-                    _window.Position = area.Position;
-                    _window.Width = area.Width / scale;
-                    _window.Height = area.Height / scale;
-                    if (_window.Dragging) {
-                        return;
-                    }
-                    _window.PlacePanel(fx * Math.Max(0, area.Width - panelWidth) / scale, fy * Math.Max(0, area.Height - panelHeight) / scale);
-                } else {
-                    // Beside the game where the screen has room (Config.OverlayDockX), kept on its screen
-                    var x = area.X + (int)(_config.OverlayDockX * area.Width);
-                    var y = area.Y + (int)(_config.OverlayDockY * area.Height);
-                    x = Math.Clamp(x, room.X, Math.Max(room.X, room.Right - panelWidth));
-                    y = Math.Clamp(y, room.Y, Math.Max(room.Y, room.Bottom - panelHeight));
-                    _window.Position = new PixelPoint(x, y);
-                }
+                _window.Position = OverlayDocking.Inside(room, at, panel);
             }
             finally {
                 _placing = false;
             }
         }
 
-        // Where the panel is now, as a fraction of the game window, so it comes back there whatever the window's size
+        // Where the panel is now, as a fraction of the game window, so it comes back there whatever the window's size.
+        // On another monitor, its place there
         private void RememberPanel()
         {
-            if (_area is not GameWindow.Area game || _window == null) {
+            if (_window == null) {
+                return;
+            }
+            if (AwayPlace(OverGame) != null && OtherMonitor(OverGame) == null) {
+                // Unplugged or asleep: it goes back there when that monitor does
+                return;
+            }
+            var bounds = new PixelRect(_window.Position, PanelSize(_window.RenderScaling));
+            // Before the game is up, it's expected on the main monitor - or on another than the one the panel was put on
+            PixelPoint? gameAt = _area is GameWindow.Area on ? OnScreen(on).Area.Center
+                : ViewModel.Game != OverlayViewModel.GameState.NotFound ? null
+                : OtherMonitor(OverGame)?.Bounds.Contains(bounds.Center) == true ? new PixelPoint(int.MinValue, int.MinValue)
+                : _window.Screens.Primary?.Bounds.Center;
+            if (gameAt is PixelPoint centre) {
+                var away = OverlayDocking.Away(Monitors(), bounds, centre);
+                SetAwayPlace(OverGame, away);
+                if (away != null) {
+                    SavePlace();
+                    return;
+                }
+            }
+            if (_area is not GameWindow.Area game) {
+                SavePlace();
                 return;
             }
             var (area, scale) = OnScreen(game);
-            if (_window.OverGame) {
-                var panel = _window.PanelControl.Bounds.Size;
-                var free = new Size(Math.Max(1, area.Width - panel.Width * scale), Math.Max(1, area.Height - panel.Height * scale));
-                _config.OverlayPanelX = Math.Clamp(_window.PanelPosition.X * scale / free.Width, 0, 1);
-                _config.OverlayPanelY = Math.Clamp(_window.PanelPosition.Y * scale / free.Height, 0, 1);
+            if (OverGame) {
+                (_config.OverlayPanelX, _config.OverlayPanelY) = OverlayDocking.Along(area, new PixelRect(_window.Position, PanelSize(scale)));
             } else {
                 _config.OverlayDockX = Math.Clamp((_window.Position.X - area.X) / (double)Math.Max(1, area.Width), -1, 2);
                 _config.OverlayDockY = Math.Clamp((_window.Position.Y - area.Y) / (double)Math.Max(1, area.Height), -1, 2);
             }
+            SavePlace();
+        }
+
+        private void SavePlace()
+        {
             try {
                 _config.Save();
             }
@@ -297,8 +378,6 @@ namespace Heroesprofile.Uploader.Desktop.Gui
 
         private void CloseWindow()
         {
-            _clickThrough?.Dispose();
-            _clickThrough = null;
             _window?.Close();
             _window = null;
         }

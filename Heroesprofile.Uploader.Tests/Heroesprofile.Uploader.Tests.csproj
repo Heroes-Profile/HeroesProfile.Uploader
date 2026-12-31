@@ -7,6 +7,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
+    <Configurations>Debug;Release;DebugRanks</Configurations>
+  </PropertyGroup>
+
+  <!--
+    Visual Studio's "Debug Ranks" doesn't build these tests, but still restores them, against the Desktop project's
+    Windows build: the same target, or the restore fails (NU1201) and empties the committed lock file.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'DebugRanks'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)\obj\packages.ranks.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'DebugRanks' And $([MSBuild]::IsOSPlatform('Windows'))">
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
   <ItemGroup>

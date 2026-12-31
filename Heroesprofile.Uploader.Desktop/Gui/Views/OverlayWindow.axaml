@@ -7,14 +7,14 @@
         Title="Heroes Profile Overlay"
         Classes="theme2"
         WindowDecorations="None" Topmost="True" ShowInTaskbar="False" CanResize="False"
+        SizeToContent="WidthAndHeight"
         ShowActivated="False"
         Background="Transparent" TransparencyLevelHint="Transparent">
   <!--
-    The in-game overlay's window (Gui/OverlayHost). Docked, it's the panel's own size and placed against the game;
-    over the game, it covers the game's window, see-through, with a small card (or its pill) where the player put it and
-    clicks passing through everywhere else (Platform/OverlayClickThrough).
+    The in-game overlay's window (Gui/OverlayHost), always the size of what it shows: the full panel docked against the
+    game, or a small card (or its pill) over it.
   -->
-  <Canvas x:Name="Surface">
+  <Canvas x:Name="Surface" HorizontalAlignment="Left" VerticalAlignment="Top">
     <Panel x:Name="Holder" Opacity="{Binding CardOpacity}">
       <!-- Laid out and drawn at the chosen size, as the main window is -->
       <LayoutTransformControl>

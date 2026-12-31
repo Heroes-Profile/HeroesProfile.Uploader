@@ -1,43 +1,54 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
+using Heroesprofile.Uploader.Desktop.Platform;
 using System;
 
 namespace Heroesprofile.Uploader.Desktop.Gui.Views
 {
+    /// <summary>The overlay's window, the size of what it shows: the full panel, a card over the game or its pill.</summary>
     public partial class OverlayWindow : Window
     {
-        /// <summary>Over the game (covering its window) rather than docked (the panel's own size).</summary>
-        public bool OverGame { get; private set; }
-
-        /// <summary>The player moved the panel; the host keeps where, as a fraction of the game window.</summary>
+        /// <summary>The player let go of the window after dragging it. Windows only; elsewhere its moves have to tell.</summary>
         public event EventHandler PanelMoved;
 
-        /// <summary>Another card, or the pill, of another size.</summary>
+        /// <summary>The panel, another card, or the pill: another size.</summary>
         public event EventHandler PanelResized;
 
-        /// <summary>The panel is being dragged over the game: it isn't to be put back meanwhile.</summary>
-        public bool Dragging => _dragFrom != null;
+        /// <summary>The player is about to drag the window.</summary>
+        public event EventHandler MoveStarted;
 
-        private Point? _dragFrom;
-        private Point _panelFrom;
+        /// <summary>Being dragged: the mouse button is still held, even if it's not moving. Windows only.</summary>
+        public bool Moving { get; private set; }
+
+        /// <summary>Where the mouse is and whether it's held; null where that can't be asked.</summary>
+        internal Func<(PixelPoint At, bool Held)?> ReadMouse { get; set; } = ScreenMouse.Read;
+
+        // While dragged: follows the mouse
+        private readonly DispatcherTimer _follow;
+        // From the window's corner to where it was grabbed. In pixels whichever monitor it's on, so it can't flicker between
+        // two scalings on their edge
+        private PixelPoint _grab;
+
+        private bool _leavesGameActive;
 
         public OverlayWindow()
         {
             InitializeComponent();
+            _follow = new DispatcherTimer(TimeSpan.FromMilliseconds(8), DispatcherPriority.Input, (_, _) => FollowMouse());
+            _follow.Stop();
             foreach (var header in new[] { Full.HeaderControl, Compact.HeaderControl }) {
                 header.PointerPressed += Header_Pressed;
-                header.PointerMoved += Header_Moved;
-                header.PointerReleased += Header_Released;
             }
-            // A Canvas has no size of its own, so docked (the window sized to its content) it takes the panel's
+            // A Canvas has no size of its own, so the window, sized to its content, takes the panel's
             Holder.SizeChanged += (_, e) => {
-                if (!OverGame) {
-                    Surface.Width = e.NewSize.Width;
-                    Surface.Height = e.NewSize.Height;
-                }
+                Surface.Width = e.NewSize.Width;
+                Surface.Height = e.NewSize.Height;
                 PanelResized?.Invoke(this, EventArgs.Empty);
             };
+            Opened += (_, _) => NoActivate.Set(this, _leavesGameActive);
+            Closed += (_, _) => _follow.Stop();
         }
 
         /// <summary>What shows, whichever it is: the full panel, a card or the pill.</summary>
@@ -46,37 +57,15 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
         /// <summary>The height there's room for, in the window's units: a big size isn't taller than the screen or the game.</summary>
         public void LimitHeight(double height) => Full.LimitHeight(Math.Max(200, height / ((DataContext as ViewModels.OverlayViewModel)?.Settings.Scale ?? 1)));
 
-        /// <summary>Docked: the window is the panel. Over the game: the window takes the size the host gives it.</summary>
-        public void SetOverGame(bool overGame)
+        /// <summary>Over the game: its buttons can be clicked with the game staying the active window.</summary>
+        public void SetLeavesGameActive(bool on)
         {
-            OverGame = overGame;
-            SizeToContent = overGame ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
-            if (overGame) {
-                Surface.Width = double.NaN;
-                Surface.Height = double.NaN;
-            } else {
-                Canvas.SetLeft(Holder, 0);
-                Canvas.SetTop(Holder, 0);
-                Surface.Width = Holder.Bounds.Width > 0 ? Holder.Bounds.Width : Holder.Width;
-                Surface.Height = Holder.Bounds.Height > 0 ? Holder.Bounds.Height : double.NaN;
+            if (_leavesGameActive != on) {
+                _leavesGameActive = on;
+                if (!Moving) {
+                    NoActivate.Set(this, on);
+                }
             }
-        }
-
-        /// <summary>Over the game: where the panel sits inside the window, in its own units.</summary>
-        public void PlacePanel(double left, double top)
-        {
-            Canvas.SetLeft(Holder, left);
-            Canvas.SetTop(Holder, top);
-        }
-
-        public Point PanelPosition => new Point(Canvas.GetLeft(Holder), Canvas.GetTop(Holder));
-
-        /// <summary>The panel's rectangle on screen, in screen pixels: what takes clicks when over the game.</summary>
-        public PixelRect PanelOnScreen()
-        {
-            var topLeft = Holder.PointToScreen(new Point(0, 0));
-            var bottomRight = Holder.PointToScreen(new Point(Holder.Bounds.Width, Holder.Bounds.Height));
-            return new PixelRect(topLeft, bottomRight);
         }
 
         private void Header_Pressed(object sender, PointerPressedEventArgs e)
@@ -84,35 +73,32 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Views
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || (DataContext as ViewModels.OverlayViewModel)?.Pinned == true) {
                 return;
             }
-            if (!OverGame) {
-                // The window is the panel: the OS moves it
+            MoveStarted?.Invoke(this, EventArgs.Empty);
+            if (ReadMouse() is not { } mouse) {
+                Activate();
                 BeginMoveDrag(e);
-                PanelMoved?.Invoke(this, EventArgs.Empty);
                 return;
             }
-            _dragFrom = e.GetPosition(Surface);
-            _panelFrom = PanelPosition;
-            e.Pointer.Capture((IInputElement)sender);
+            // Moved by us rather than BeginMoveDrag, which doesn't tell when it's let go
+            _grab = mouse.At - Position;
+            Moving = true;
+            // The game may keep the mouse inside its window for as long as it's the active one, so to get to another monitor
+            // this has to be
+            NoActivate.Set(this, false);
+            Activate();
+            _follow.Start();
         }
 
-        private void Header_Moved(object sender, PointerEventArgs e)
+        private void FollowMouse()
         {
-            if (_dragFrom is not Point from) {
+            if (ReadMouse() is { Held: true } mouse) {
+                Position = mouse.At - _grab;
                 return;
             }
-            var now = e.GetPosition(Surface);
-            var left = Math.Clamp(_panelFrom.X + now.X - from.X, 0, Math.Max(0, Bounds.Width - Holder.Bounds.Width));
-            var top = Math.Clamp(_panelFrom.Y + now.Y - from.Y, 0, Math.Max(0, Bounds.Height - Holder.Bounds.Height));
-            PlacePanel(left, top);
-        }
-
-        private void Header_Released(object sender, PointerReleasedEventArgs e)
-        {
-            if (_dragFrom == null) {
-                return;
-            }
-            _dragFrom = null;
-            e.Pointer.Capture(null);
+            // Let go
+            _follow.Stop();
+            Moving = false;
+            NoActivate.Set(this, _leavesGameActive);
             PanelMoved?.Invoke(this, EventArgs.Empty);
         }
     }

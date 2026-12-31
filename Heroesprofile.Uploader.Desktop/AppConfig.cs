@@ -225,9 +225,8 @@ namespace Heroesprofile.Uploader.Desktop
         public bool HideOverlayInMatch { get; set; }
 
         /// <summary>
-        /// "Docked" (a small window beside the game, any OS) or "Over" (a see-through window over the game, its panel
-        /// in it and clicks passing through everywhere else; falls back to docked where that can't be done). Shown as
-        /// "Expanded" and "Compact".
+        /// "Docked" (the full panel, beside the game) or "Over" (a small card over the game). Shown as "Expanded" and
+        /// "Compact".
         /// </summary>
         public string OverlayStyle { get; set; } = "Docked";
 
@@ -302,6 +301,14 @@ namespace Heroesprofile.Uploader.Desktop
         /// <summary>The overlay's pin: on, its panel stays where it is (the title bar doesn't drag it).</summary>
         public bool OverlayPinned { get; set; }
         public double OverlayDockY { get; set; } = 0.25;
+
+        /// <summary>Docked, but put on another monitor than the game's: its top left corner there, in screen pixels. Else null.</summary>
+        public int? OverlayAwayX { get; set; }
+        public int? OverlayAwayY { get; set; }
+
+        /// <summary>The same for the card over the game: its place on another monitor, when it was put on one.</summary>
+        public int? OverlayCardAwayX { get; set; }
+        public int? OverlayCardAwayY { get; set; }
 
         public static string ConfigPath => Path.Combine(Platforms.Current.ConfigDir, "config.json");
         public static string DataDir => Platforms.Current.DataDir;

@@ -84,6 +84,8 @@ To use it, turn on **Show the in-game overlay** in Settings → Overlay and set 
 **Windowed (Fullscreen)** in Options → Graphics; it can't read a game in Fullscreen. **Ctrl+Shift+O** shows
 or hides it. Signing in with Battle.net is optional, and adds your own stats and picks based on your history.
 
+Have a second monitor? Drag the overlay there by its title bar and it stays there.
+
 **What it sends:** to help improve the draft reading, after each Storm League game it sends Heroes Profile
 pictures of the parts of the draft screen it reads (map, bans, heroes and player names). They're compared
 with the replay to find what was read wrong. The site can switch this off at any time; to stop it yourself,

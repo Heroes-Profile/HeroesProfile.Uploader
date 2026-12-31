@@ -23,7 +23,7 @@
   </Project>
   <!-- Tests the normal build, which has no overlay -->
   <Project Path="Heroesprofile.Uploader.Tests/Heroesprofile.Uploader.Tests.csproj">
-    <BuildType Solution="Debug Ranks|*" Project="Debug" />
+    <BuildType Solution="Debug Ranks|*" Project="DebugRanks" />
     <Build Solution="Debug Ranks|*" Project="false" />
   </Project>
 </Solution>

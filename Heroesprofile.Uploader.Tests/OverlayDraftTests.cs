@@ -127,5 +127,8 @@ public class OverlayDraftTests
         panel.SetSuggestions(picks, Array.Empty<OverlayViewModel.SuggestionView>(), banStep: true);
         Assert.False(panel.ShowBans);
         Assert.False(panel.HasBothSuggestions);
+        // Only picks were known for a moment: the bans take the card back when they come
+        panel.SetSuggestions(picks, picks, banStep: true);
+        Assert.True(panel.ShowBans);
     }
 }

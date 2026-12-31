@@ -203,7 +203,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui
         private static (string Label, string GameType, bool Drafts, bool Tracked) ModeInfo(PlayMode? mode) => mode switch {
             PlayMode.VersusAi => (T("Versus A.I."), null, false, false),
             PlayMode.QuickMatch => (T("Quick Match"), "qm", false, true),
-            PlayMode.Ranked => (T("Ranked"), "sl", true, true),
+            PlayMode.Ranked => (T("Storm League"), "sl", true, true),
             PlayMode.Aram => (T("ARAM"), "ar", false, true),
             PlayMode.Brawl => (T("Brawl"), null, false, false),
             PlayMode.Custom => (T("Custom Games"), null, false, false),
@@ -439,7 +439,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui
                 _draftAnswer = answer;
                 ShowDraftAnswer();
                 if (Panel.CurrentStage == OverlayViewModel.Stage.Draft) {
-                    Panel.Status = answer == null ? T("Suggestions aren't available right now") : T("Updates 1–2 s after the game");
+                    Panel.Status = answer == null ? T("Suggestions aren't available right now") :
+                        OverlayDraft.Step(draft.First, draft.Draft.Count).Ban ? T("Ban phase · updates 1–2 s after the game") : T("Updates 1–2 s after the game");
                     Panel.Tone = answer == null ? OverlayViewModel.StatusTone.Warning : OverlayViewModel.StatusTone.Good;
                 }
             });

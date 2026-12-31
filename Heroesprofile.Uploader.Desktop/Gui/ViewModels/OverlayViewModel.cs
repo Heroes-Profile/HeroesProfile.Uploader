@@ -678,6 +678,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         private bool _showBans;
 
         private bool? _banStep;
+        // What the step or the player asked for; ShowBans differs only while that's empty
+        private bool _wantsBans;
 
         public IReadOnlyList<SuggestionView> Suggestions => ShowBans ? BanSuggestions : PickSuggestions;
         public bool HasSuggestions => Suggestions.Count > 0;
@@ -700,9 +702,10 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         public void TurnSuggestions(bool banStep)
         {
             if (_banStep != banStep) {
-                ShowBans = banStep;
+                _wantsBans = banStep;
             }
             _banStep = banStep;
+            ShowBans = _wantsBans;
             if (!HasSuggestions && (PickSuggestions.Count > 0 || BanSuggestions.Count > 0)) {
                 ShowBans = !ShowBans;
             }
@@ -948,7 +951,7 @@ namespace Heroesprofile.Uploader.Desktop.Gui.ViewModels
         private void PickMeta(string by) => MetaBy = by;
 
         [RelayCommand]
-        private void PickSuggestionKind(string kind) => ShowBans = kind == "ban";
+        private void PickSuggestionKind(string kind) => ShowBans = _wantsBans = kind == "ban";
 
         [RelayCommand]
         private void PickCompactTeam(string team) => CompactYourTeam = team == "yours";

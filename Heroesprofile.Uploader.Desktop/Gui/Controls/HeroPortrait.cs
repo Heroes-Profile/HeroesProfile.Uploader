@@ -30,6 +30,8 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
             AvaloniaProperty.Register<HeroPortrait, bool>(nameof(HideUntilLoaded));
 
         private static readonly IBrush Empty = new SolidColorBrush(Color.Parse("#303340"));
+        // Behind the few portraits drawn without a background, the purple most of the others have
+        private static readonly IBrush Backdrop = new SolidColorBrush(Color.Parse("#2f2459"));
         private static readonly IBrush Line = new SolidColorBrush(Color.Parse("#409ca3af"));
         private static readonly IPen BanStroke = new Pen(new SolidColorBrush(Color.Parse("#e5461d")), 2);
 
@@ -124,7 +126,10 @@ namespace Heroesprofile.Uploader.Desktop.Gui.Controls
                 if (_image == null) {
                     context.DrawEllipse(Empty, null, centre, radius, radius);
                 } else {
+                    // The design fades a banned hero further than the stroke across it
+                    using (context.PushOpacity(Banned ? 0.45 : 1))
                     using (context.PushGeometryClip(new EllipseGeometry(box))) {
+                        context.DrawRectangle(Backdrop, null, box);
                         SiteImage.DrawFilling(context, _image, box);
                     }
                 }
